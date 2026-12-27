@@ -1,5 +1,7 @@
 # API documentation
 
+The [OpenAPI 3.1 contract](openapi.json) can be imported into Swagger Editor or Postman.
+
 All paths start with `/api`. Send JSON with `Content-Type: application/json` except for multipart uploads. Protected endpoints require `Authorization: Bearer <accessToken>`.
 
 | Method and path | Body | Success |

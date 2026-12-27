@@ -26,6 +26,25 @@ class AiReviewerTests {
     }
 
     @Test
+    void skipsSendingCodeWhenTheKeyIsMissing() {
+        var unavailable = new AiReviewer(json, "", "test-model", http);
+        assertThat(unavailable.analyze(sources, true).status()).isEqualTo("NOT_CONFIGURED");
+        verifyNoInteractions(http);
+    }
+
+    @Test
+    void providerTimeoutLeavesNoAiFindings() throws Exception {
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenThrow(new java.net.http.HttpTimeoutException("Test timeout"));
+
+        var result = reviewer.analyze(sources, true);
+
+        assertThat(result.status()).isEqualTo("FAILED");
+        assertThat(result.findings()).isEmpty();
+        assertThat(result.summary()).isNull();
+    }
+
+    @Test
     void acceptsStructuredReviewAndRejectsUnknownLocations() throws Exception {
         String content = """
                 {"summary":"Review summary","documentation":"Class Example","findings":[

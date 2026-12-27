@@ -5,7 +5,7 @@
 - Inspected the existing application and health controller. The original properties only set the application name.
 - Selected stable Spring Boot 4.2.0 and kept the Java 21 target. The installed JDK is 26.0.2.1.
 - Added a database-free bootstrap profile and a React/TypeScript/Vite starter.
-- Initialized Git locally. GitHub publishing requires confirmation.
+- Initialized Git locally and later published the private repository under `venkatesh-5216/AI-Code-Review-Assistant`.
 - Verified that Spring Boot starts on JDK 26.0.2.1 and compiles for Java 21. A live HTTP request to `GET /api/health` returned 200 with status UP.
 - Removed the duplicate root `src` tree after confirming it contained only empty folders. The backend packages are under `backend/src/main/java`.
 
@@ -54,5 +54,12 @@
 ## Day 14
 
 - Added a same-origin deployment Dockerfile and a deployment and demo guide.
-- The GitHub destination, live deployment URL and demo recording remain pending.
+- The source repository is published on GitHub. The live deployment URL and demo recording remain pending.
 - The [internship checklist](INTERNSHIP_CHECKLIST.md) maps the reference tabs to local features and submission steps.
+
+## Project review follow-up
+
+- Stream skipped ZIP entries through a fixed-size buffer while still counting their expanded bytes against the upload limit.
+- Added regression tests for upload limits, invalid UTF-8, missing AI credentials and provider timeouts.
+- Added an OpenAPI contract, a setup and architecture guide in the README, and a GitHub Actions workflow for the frontend, PostgreSQL workflow and isolated SpotBugs worker.
+- Maven verification passed locally with nine tests successful and two Docker worker tests skipped. Docker was unavailable locally. The PostgreSQL workflow ran against an isolated PostgreSQL 17 instance.

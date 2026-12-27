@@ -1,10 +1,36 @@
 # AI Code Review Assistant
 
-AI Code Review Assistant is a Java source review application developed for the Labmentix internship.
+AI Code Review Assistant helps students and developers triage Java code quality issues before submitting an assignment or opening a pull request. Paste a snippet, upload Java files, or submit a ZIP project to get findings with source locations and suggested fixes.
+
+## Features
+
+- Checkstyle for style rules and PMD for code smells and duplicate code.
+- SpotBugs for bytecode findings when the isolated Docker worker is enabled.
+- JavaParser complexity metrics, maintainability index, and generated Java reference documentation.
+- Optional OpenAI review with per-submission consent. Reports identify which analyzer produced each finding.
+- JWT sign-in, BCrypt passwords, email password reset, and searchable review history scoped to the signed-in user.
+
+## Stack and architecture
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript 5.9, Vite 7, Tailwind CSS 4, Monaco Editor |
+| Backend | Java 21, Spring Boot 4.2.0, Maven Wrapper |
+| Database | PostgreSQL 17, Flyway |
+| Analysis | Checkstyle 10.26.1, PMD 7.28.0, SpotBugs 4.10.5, JavaParser 3.27.1 |
+
+```mermaid
+flowchart LR
+    UI[React and Monaco] --> API[Spring Boot API]
+    API --> DB[(PostgreSQL)]
+    API --> LOCAL[Checkstyle, PMD and JavaParser]
+    API --> WORKER[Isolated SpotBugs worker]
+    API --> AI[OpenAI when opted in]
+```
 
 ## Local development
 
-Use the Maven Wrapper in `backend` and npm in `frontend`. The Java build targets Java 21. The database-free Spring profile is intended for the health endpoint.
+Install a Java 21 JDK, Node.js 22.12 or later, and PostgreSQL 17. Use the included Maven Wrapper. To verify Spring Boot without configuring PostgreSQL, start the health-only profile.
 
 ```powershell
 cd backend
@@ -15,17 +41,63 @@ With the backend running, open http://localhost:8080/api/health.
 
 ## Run with PostgreSQL
 
-Create a PostgreSQL database and a dedicated login with privileges to create objects in its schema. Set the environment variables from [.env.example](.env.example) in the backend shell. Confirm the port for your PostgreSQL instance. Generate a random base64 JWT signing key with at least 32 bytes of entropy. Set the SMTP variables and sender address to enable password reset delivery.
+Create a PostgreSQL database and a dedicated login with privileges to create objects in its schema. Flyway applies the migrations on startup. Set the variables from [.env.example](.env.example) in the backend shell. Spring Boot reads the shell environment, so copying the example file alone does not load it. Set the actual PostgreSQL port and use a fresh random JWT signing key.
+
+For a new local database, connect with `psql -U postgres -d postgres` and run these commands. The second line prompts for the database password.
+
+```sql
+CREATE ROLE codelens LOGIN;
+\password codelens
+CREATE DATABASE codelens OWNER codelens;
+```
 
 ```powershell
+$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:5432/codelens'
+$env:SPRING_DATASOURCE_USERNAME = 'codelens'
+$env:SPRING_DATASOURCE_PASSWORD = Read-Host 'PostgreSQL password' -MaskInput
+$bytes = [byte[]]::new(32)
+[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+$env:APP_JWT_SECRET = [Convert]::ToBase64String($bytes)
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-In a second terminal, run `npm ci` and `npm run dev` from `frontend`, then open http://localhost:5173.
+The example uses PowerShell 7. In a second terminal, run `cd frontend`, `npm ci`, then `npm run dev` and open http://localhost:5173.
 
-Checkstyle, PMD, source metrics and Java API reference generation run locally. To enable AI review, set `OPENAI_API_KEY` and opt in when submitting. To enable SpotBugs, build the worker Docker image and set `APP_SPOTBUGS_IMAGE`. See the [deployment guide](docs/DEPLOYMENT.md) for the worker setup and demo outline.
+Set `OPENAI_API_KEY` for opt-in AI review. Set SMTP variables and a sender address for password reset delivery. To enable bytecode analysis, build the worker image and set `APP_SPOTBUGS_IMAGE` as described in the [deployment guide](docs/DEPLOYMENT.md).
 
-For testing, run `.\mvnw.cmd test` in `backend`. To include the PostgreSQL workflow test, point the backend environment variables to a dedicated test database and set `CODELENS_POSTGRES_TEST=true`. Run `npm run build` in `frontend` to type-check and bundle the application.
+## API and testing
 
-See [API documentation](docs/API_DOCUMENTATION.md), [architecture](docs/ARCHITECTURE.md), and [development progress](docs/PROGRESS.md).
+- Import the [OpenAPI contract](docs/openapi.json) into Swagger Editor or Postman. See the [API guide](docs/API_DOCUMENTATION.md) for endpoint behavior and upload limits.
+- Run `.\mvnw.cmd verify` from `backend`. To run the HTTP workflow, set `CODELENS_POSTGRES_TEST=true` and use a dedicated test database. To run the worker tests, set `CODELENS_TEST_SPOTBUGS_IMAGE` to a locally built worker image.
+- Run `npm ci` and `npm run build` from `frontend` for type checking and bundling. The [CI workflow](.github/workflows/verify.yml) also specifies PostgreSQL and Docker worker checks on Linux.
+- See the [sample inputs and observed findings](sample-tests/README.md) and [development progress](docs/PROGRESS.md).
+
+## Security and limitations
+
+Uploads are bounded by file size, expanded ZIP size, and entry count. The SpotBugs worker uses a read-only source mount, resource limits, no network, and disabled Java annotation processing. It compiles against the JDK alone, so projects that need external dependencies may be skipped at bytecode analysis. Source reaches OpenAI only when the user selects AI review and a key is configured. Reports may contain sensitive code descriptions, so share them only with the intended audience.
+
+## Deployment and demo
+
+The root Dockerfile packages the frontend with Spring Boot for same-origin hosting. The [deployment and demo guide](docs/DEPLOYMENT.md) covers the worker, hosting configuration and presentation. A hosted URL and final demo recording are pending.
+
+## Two-week internship schedule
+
+| Day | Labmentix task | Implementation and evidence |
+| --- | --- | --- |
+| 1 | Plan the project and set up Spring Boot | Organized the repository, kept the Java 21 build target, upgraded to Spring Boot 4.2.0, and verified the health endpoint over HTTP. |
+| 2 | Integrate PostgreSQL and Spring Security | Verified Flyway migrations, BCrypt, registration, JWT login, profile updates, logout, and reset-token revocation on PostgreSQL 17. Password reset was tested with a mock mail sender. |
+| 3 | Build the dashboard and routing | Built React pages for authentication, the dashboard, submissions, results, and profile. Edge verified protected routing and the main workflow. |
+| 4 | Build MultipartFile upload APIs | Verified single and multiple Java files, ZIP archives, and pasted Java. Tests cover UTF-8, file limits, invalid paths, and expanded archive limits. |
+| 5 | Integrate Checkstyle | Verified real style findings and saved their source paths, line numbers, severities, and suggestions. |
+| 6 | Integrate PMD and SpotBugs | Verified PMD and duplicate detection through the API. SpotBugs CLI detected a known null dereference. CI includes two tests for the isolated Docker worker. |
+| 7 | Show static analysis reports | Verified saved findings, analyzer labels, severity summaries, and JavaParser complexity metrics. |
+| 8 | Integrate OpenAI | Implemented opt-in review and validated response parsing, missing-key behavior, and provider timeouts. Live provider verification requires an API key. |
+| 9 | Build the AI review dashboard | Added AI summaries, findings and status to saved reports. Displaying findings from a live provider response remains part of deployment verification. |
+| 10 | Generate documentation | Verified generated class, method and Java API reference content in the saved report and browser. |
+| 11 | Add review history and search | Tested pagination, project-name search, upload-type filters, and owner-only review deletion. |
+| 12 | Test and debug | The latest local Maven verification passed nine tests on the local stack. Two Docker worker tests were skipped because Docker is unavailable locally. The React build and packaged-app smoke test passed. |
+| 13 | Improve the interface and performance | Added responsive layouts, light and dark themes, real severity charts, loading states, and on-demand Monaco loading. |
+| 14 | Deploy and present | Published the private GitHub repository and prepared a same-origin Docker build, deployment guide and demo outline. The hosted URL and final recording remain pending. |
+
+The [internship checklist](docs/INTERNSHIP_CHECKLIST.md) maps these tasks and submission requirements to the original assignment. The [sample results](sample-tests/README.md) show observed analyzer output.

@@ -68,6 +68,7 @@ public class SourceReader {
         long total = 0;
         int count = 0;
         try (var zip = new ZipInputStream(file.getInputStream(), StandardCharsets.UTF_8)) {
+            byte[] discardBuffer = new byte[8192];
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (++count > ENTRY_LIMIT) {
@@ -77,16 +78,18 @@ public class SourceReader {
                 boolean retain = !entry.isDirectory() && javaFile(name) && Arrays.stream(name.split("/"))
                         .map(part -> part.toLowerCase(Locale.ROOT)).noneMatch(IGNORED::contains);
                 int remaining = (int) (TOTAL_LIMIT - total);
-                byte[] data = zip.readNBytes(Math.min(retain ? FILE_LIMIT : remaining, remaining) + 1);
-                total += data.length;
-                if (total > TOTAL_LIMIT || retain && data.length > FILE_LIMIT) {
-                    throw invalid("ZIP exceeds expanded size limits");
-                }
                 if (retain) {
+                    byte[] data = zip.readNBytes(Math.min(FILE_LIMIT, remaining) + 1);
+                    if (data.length > remaining || data.length > FILE_LIMIT) {
+                        throw invalid("ZIP exceeds expanded size limits");
+                    }
+                    total += data.length;
                     if (result.size() == SOURCE_LIMIT) {
                         throw invalid("ZIP contains more than 100 Java files");
                     }
                     add(result, source(name, data));
+                } else {
+                    total += discard(zip, discardBuffer, remaining);
                 }
                 zip.closeEntry();
             }
@@ -97,6 +100,20 @@ public class SourceReader {
             throw invalid("ZIP contains no supported Java sources");
         }
         return List.copyOf(result.values());
+    }
+
+    private static int discard(ZipInputStream zip, byte[] buffer, int limit) throws IOException {
+        int discarded = 0;
+        while (true) {
+            int read = zip.read(buffer, 0, Math.min(buffer.length, limit - discarded + 1));
+            if (read == -1) {
+                return discarded;
+            }
+            discarded += read;
+            if (discarded > limit) {
+                throw invalid("ZIP exceeds expanded size limits");
+            }
+        }
     }
 
     private static void add(Map<String, Source> sources, Source source) {
