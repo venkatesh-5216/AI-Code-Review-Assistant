@@ -70,7 +70,7 @@ Set `OPENAI_API_KEY` for opt-in AI review. Set SMTP variables and a sender addre
 
 - Import the [OpenAPI contract](docs/openapi.json) into Swagger Editor or Postman. See the [API guide](docs/API_DOCUMENTATION.md) for endpoint behavior and upload limits.
 - Run `.\mvnw.cmd verify` from `backend`. To run the HTTP workflow, set `CODELENS_POSTGRES_TEST=true` and use a dedicated test database. To run the worker tests, set `CODELENS_TEST_SPOTBUGS_IMAGE` to a locally built worker image.
-- Run `npm ci` and `npm run build` from `frontend` for type checking and bundling. The [CI workflow](.github/workflows/verify.yml) also specifies PostgreSQL and Docker worker checks on Linux.
+- Run `npm ci` and `npm run build` from `frontend` for type checking and bundling. The [GitHub verification run](https://github.com/venkatesh-5216/AI-Code-Review-Assistant/actions/runs/52139258712) passed the frontend build, PostgreSQL workflow, and both isolated SpotBugs worker tests.
 - See the [sample inputs and observed findings](sample-tests/README.md) and [development progress](docs/PROGRESS.md).
 
 ## Security and limitations
@@ -79,7 +79,9 @@ Uploads are bounded by file size, expanded ZIP size, and entry count. The SpotBu
 
 ## Deployment and demo
 
-The root Dockerfile packages the frontend with Spring Boot for same-origin hosting. The [deployment and demo guide](docs/DEPLOYMENT.md) covers the worker, hosting configuration and presentation. A hosted URL and final demo recording are pending.
+The root Dockerfile packages the frontend with Spring Boot for same-origin hosting. The [Render Blueprint](render.yaml) provides a preview configuration using this GitHub repository. The [deployment and demo guide](docs/DEPLOYMENT.md) covers the worker, hosting configuration and presentation. A hosted URL remains pending.
+
+Watch the [5:12 captioned local walkthrough](docs/demo.mp4) for registration, Java submission, reports, documentation, and review history. It uses a disposable database and shows the application running locally.
 
 ## Two-week internship schedule
 
@@ -90,14 +92,14 @@ The root Dockerfile packages the frontend with Spring Boot for same-origin hosti
 | 3 | Build the dashboard and routing | Built React pages for authentication, the dashboard, submissions, results, and profile. Edge verified protected routing and the main workflow. |
 | 4 | Build MultipartFile upload APIs | Verified single and multiple Java files, ZIP archives, and pasted Java. Tests cover UTF-8, file limits, invalid paths, and expanded archive limits. |
 | 5 | Integrate Checkstyle | Verified real style findings and saved their source paths, line numbers, severities, and suggestions. |
-| 6 | Integrate PMD and SpotBugs | Verified PMD and duplicate detection through the API. SpotBugs CLI detected a known null dereference. CI includes two tests for the isolated Docker worker. |
+| 6 | Integrate PMD and SpotBugs | Verified PMD and duplicate detection through the API. GitHub Actions verified that the isolated SpotBugs worker reports the expected null dereference and returns a compilation failure for invalid Java. |
 | 7 | Show static analysis reports | Verified saved findings, analyzer labels, severity summaries, and JavaParser complexity metrics. |
 | 8 | Integrate OpenAI | Implemented opt-in review and validated response parsing, missing-key behavior, and provider timeouts. Live provider verification requires an API key. |
 | 9 | Build the AI review dashboard | Added AI summaries, findings and status to saved reports. Displaying findings from a live provider response remains part of deployment verification. |
 | 10 | Generate documentation | Verified generated class, method and Java API reference content in the saved report and browser. |
 | 11 | Add review history and search | Tested pagination, project-name search, upload-type filters, and owner-only review deletion. |
-| 12 | Test and debug | The latest local Maven verification passed nine tests on the local stack. Two Docker worker tests were skipped because Docker is unavailable locally. The React build and packaged-app smoke test passed. |
+| 12 | Test and debug | GitHub Actions passed both jobs using Java 21, PostgreSQL 17 and Docker. The local packaged-app smoke test passed in Edge. |
 | 13 | Improve the interface and performance | Added responsive layouts, light and dark themes, real severity charts, loading states, and on-demand Monaco loading. |
-| 14 | Deploy and present | Published the private GitHub repository and prepared a same-origin Docker build, deployment guide and demo outline. The hosted URL and final recording remain pending. |
+| 14 | Deploy and present | Published the private GitHub repository, prepared the Render preview configuration, and recorded a 5:12 local walkthrough. A verified hosted URL remains pending. |
 
 The [internship checklist](docs/INTERNSHIP_CHECKLIST.md) maps these tasks and submission requirements to the original assignment. The [sample results](sample-tests/README.md) show observed analyzer output.

@@ -54,7 +54,7 @@
 ## Day 14
 
 - Added a same-origin deployment Dockerfile and a deployment and demo guide.
-- The source repository is published on GitHub. The live deployment URL and demo recording remain pending.
+- The source repository is published on GitHub. Added a Render preview Blueprint and a 5:12 captioned local demo using the packaged app and a disposable PostgreSQL database. The live deployment URL remains pending.
 - The [internship checklist](INTERNSHIP_CHECKLIST.md) maps the reference tabs to local features and submission steps.
 
 ## Project review follow-up
@@ -63,3 +63,4 @@
 - Added regression tests for upload limits, invalid UTF-8, missing AI credentials and provider timeouts.
 - Added an OpenAPI contract, a setup and architecture guide in the README, and a GitHub Actions workflow for the frontend, PostgreSQL workflow and isolated SpotBugs worker.
 - Maven verification passed locally with nine tests successful and two Docker worker tests skipped. Docker was unavailable locally. The PostgreSQL workflow ran against an isolated PostgreSQL 17 instance.
+- [GitHub Actions](https://github.com/venkatesh-5216/AI-Code-Review-Assistant/actions/runs/52139258712) passed both Linux jobs, including the two isolated SpotBugs worker scenarios, the PostgreSQL workflow and the React production build.

@@ -2,6 +2,10 @@
 
 ## Deploy the application
 
+The assignment suggests Render or Railway. The repository includes a [Render Blueprint](../render.yaml) for a same-origin preview using a PostgreSQL database you provision separately. In Render, create a Blueprint from `venkatesh-5216/AI-Code-Review-Assistant` and grant Render access to that private repository. Supply the database hostname in JDBC form, such as `jdbc:postgresql://HOST:5432/DBNAME`, and enter the database username and password in Render's secret settings.
+
+The Blueprint uses a free web service for the preview. Render blocks standard outbound SMTP ports on that plan, and the preview image does not run the isolated SpotBugs Docker worker. Use a Docker-enabled host with suitable SMTP connectivity to demonstrate every required feature on a single live URL. See [Render Free service limits](https://render.com/docs/free).
+
 1. Provision PostgreSQL and create a dedicated database login. Set the connection variables from the root environment example in the hosting dashboard.
 2. Build the root Dockerfile or create a Docker web service using it. The image serves React and the API from one origin. Configure `/api/health` as the health check.
 3. Set `APP_JWT_SECRET` to a base64 value generated from at least 32 cryptographically random bytes. Set `APP_FRONTEND_URL` to the public origin and configure SMTP for password reset.
@@ -10,6 +14,8 @@
 6. Verify registration, password reset email, review submission, complete analyzer status, history, and deletion at the actual deployment URL.
 
 ## Record the 5–10 minute demo
+
+The [5:12 captioned local walkthrough](demo.mp4) covers the working application using a disposable PostgreSQL database. The outline below can be used when recording the deployed workflow after live services are configured.
 
 - 0:00–1:00 — State the problem and show the React, Spring Boot, PostgreSQL and analysis flow.
 - 1:00–2:00 — Register, sign in and open the dashboard.
