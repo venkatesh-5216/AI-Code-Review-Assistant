@@ -142,7 +142,7 @@ public class AuthService {
         var message = new SimpleMailMessage();
         message.setFrom(sender);
         message.setTo(recipient);
-        message.setSubject("Reset your CodeLens AI password");
+        message.setSubject("Reset your AI Code Review Assistant password");
         message.setText("Open this link within 20 minutes to reset your password:\n"
                 + frontendUrl.replaceFirst("/+$", "") + "/reset-password#token=" + token);
         try {

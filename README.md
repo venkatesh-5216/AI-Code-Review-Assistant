@@ -1,6 +1,6 @@
 # AI Code Review Assistant
 
-CodeLens AI is a Java source review application developed for the Labmentix internship.
+AI Code Review Assistant is a Java source review application developed for the Labmentix internship.
 
 ## Local development
 

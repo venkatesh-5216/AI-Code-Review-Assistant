@@ -15,7 +15,7 @@ const authLabels: Record<AuthMode, string> = {
 }
 
 function Brand() {
-  return <Link to="/" className="brand"><CodeXml aria-hidden="true" /> CodeLens AI</Link>
+  return <Link to="/" className="brand"><CodeXml aria-hidden="true" /> AI Code Review Assistant</Link>
 }
 
 function App() {
@@ -55,7 +55,7 @@ function App() {
     <Routes>
       <Route element={<><header className="top"><Brand /><div className="row">{theme}<Link to={user ? '/dashboard' : '/login'}>{user ? 'Dashboard' : 'Sign in'}</Link></div></header><Outlet /></>}>
         <Route index element={<main className="landing">
-          <h1>Review Java code with <span>CodeLens AI.</span></h1>
+          <h1>AI Code Review Assistant</h1>
           <p>Upload Java files or a ZIP project, or paste source code to get Checkstyle findings with file locations and suggested fixes.</p>
           <Link className="button" to={user ? '/reviews/new' : '/register'}>Start a review <ArrowRight size={18} /></Link>
         </main>} />
