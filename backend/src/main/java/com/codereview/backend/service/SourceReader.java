@@ -1,0 +1,146 @@
+package com.codereview.backend.service;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.*;
+import java.util.*;
+import java.util.zip.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+@Component
+public class SourceReader {
+    private static final int FILE_LIMIT = 256 * 1024;
+    private static final int TOTAL_LIMIT = 8 * 1024 * 1024;
+    private static final int ENTRY_LIMIT = 512;
+    private static final int SOURCE_LIMIT = 100;
+    private static final Set<String> IGNORED = Set.of(".git", ".idea", ".gradle", ".mvn",
+            "__macosx", "node_modules", "target", "build", "out", "vendor", ".settings");
+    public record Source(String path, String code) {}
+    public record Submission(String type, List<Source> sources) {}
+
+    public Submission paste(String name, String code) {
+        String path = safePath(name);
+        if (path.contains("/") || !javaFile(path)) {
+            throw invalid("Provide a Java file name such as Main.java");
+        }
+        return new Submission("PASTE", List.of(source(path, code.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    public Submission files(List<MultipartFile> files) {
+        if (files.isEmpty() || files.size() > SOURCE_LIMIT) {
+            throw invalid("Select between 1 and 100 Java files, or one ZIP");
+        }
+        try {
+            if (files.size() == 1 && Optional.ofNullable(files.getFirst().getOriginalFilename())
+                    .orElse("").toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                return new Submission("ZIP", archive(files.getFirst()));
+            }
+            Map<String, Source> result = new LinkedHashMap<>();
+            long total = 0;
+            for (MultipartFile file : files) {
+                String name = safePath(file.getOriginalFilename());
+                if (name.contains("/") || !javaFile(name)) {
+                    throw invalid("Uploads must contain Java files or a single ZIP");
+                }
+                try (InputStream stream = file.getInputStream()) {
+                    byte[] data = stream.readNBytes(FILE_LIMIT + 1);
+                    total += data.length;
+                    if (total > TOTAL_LIMIT) {
+                        throw invalid("Combined source size exceeds 8 MiB");
+                    }
+                    add(result, source(name, data));
+                }
+            }
+            return new Submission("FILES", List.copyOf(result.values()));
+        } catch (IOException error) {
+            throw invalid("The upload could not be read as Java source or a valid ZIP");
+        }
+    }
+
+    private List<Source> archive(MultipartFile file) throws IOException {
+        if (file.getSize() > TOTAL_LIMIT) {
+            throw invalid("ZIP exceeds 8 MiB");
+        }
+        Map<String, Source> result = new LinkedHashMap<>();
+        long total = 0;
+        int count = 0;
+        try (var zip = new ZipInputStream(file.getInputStream(), StandardCharsets.UTF_8)) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                if (++count > ENTRY_LIMIT) {
+                    throw invalid("ZIP contains more than 512 entries");
+                }
+                String name = safePath(entry.getName());
+                boolean retain = !entry.isDirectory() && javaFile(name) && Arrays.stream(name.split("/"))
+                        .map(part -> part.toLowerCase(Locale.ROOT)).noneMatch(IGNORED::contains);
+                int remaining = (int) (TOTAL_LIMIT - total);
+                byte[] data = zip.readNBytes(Math.min(retain ? FILE_LIMIT : remaining, remaining) + 1);
+                total += data.length;
+                if (total > TOTAL_LIMIT || retain && data.length > FILE_LIMIT) {
+                    throw invalid("ZIP exceeds expanded size limits");
+                }
+                if (retain) {
+                    if (result.size() == SOURCE_LIMIT) {
+                        throw invalid("ZIP contains more than 100 Java files");
+                    }
+                    add(result, source(name, data));
+                }
+                zip.closeEntry();
+            }
+        } catch (IllegalArgumentException invalidEncoding) {
+            throw invalid("ZIP entry names must use UTF-8");
+        }
+        if (result.isEmpty()) {
+            throw invalid("ZIP contains no supported Java sources");
+        }
+        return List.copyOf(result.values());
+    }
+
+    private static void add(Map<String, Source> sources, Source source) {
+        if (sources.putIfAbsent(source.path().toLowerCase(Locale.ROOT), source) != null) {
+            throw invalid("Duplicate Java source path");
+        }
+    }
+
+    private static Source source(String path, byte[] data) {
+        if (data.length > FILE_LIMIT) {
+            throw invalid("A Java file exceeds 256 KiB");
+        }
+        try {
+            String code = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data)).toString();
+            if (code.startsWith("\uFEFF")) {
+                code = code.substring(1);
+            }
+            if (code.isBlank() || code.indexOf(0) >= 0) {
+                throw invalid("Java source must contain non-empty UTF-8 text");
+            }
+            return new Source(path, code);
+        } catch (CharacterCodingException error) {
+            throw invalid("Java source must use UTF-8");
+        }
+    }
+
+    private static boolean javaFile(String name) {
+        return name.toLowerCase(Locale.ROOT).endsWith(".java");
+    }
+
+    private static String safePath(String name) {
+        if (name == null || name.isBlank() || name.length() > 512 || name.startsWith("/")
+                || name.contains("\\") || name.contains(":") || name.chars().anyMatch(Character::isISOControl)) {
+            throw invalid("Invalid source path");
+        }
+        String path = name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
+        if (Arrays.stream(path.split("/", -1)).anyMatch(part ->
+                part.isBlank() || part.equals(".") || part.equals(".."))) {
+            throw invalid("Invalid source path");
+        }
+        return path;
+    }
+
+    private static ResponseStatusException invalid(String detail) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, detail);
+    }
+}

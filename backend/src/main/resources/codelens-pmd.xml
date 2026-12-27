@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="CodeLens Java rules" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+    <description>Java quickstart rules for both projects and standalone snippets.</description>
+    <rule ref="rulesets/java/quickstart.xml">
+        <exclude name="NoPackage"/>
+    </rule>
+</ruleset>
