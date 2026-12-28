@@ -45,7 +45,7 @@ public class SourceMetrics {
                 if (method.getBody().isPresent()) {
                     var body = method.getBody().orElseThrow();
                     complexity += 1 + body.findAll(Node.class, node -> isDecision(node)
-                            && node.findAncestor(MethodDeclaration.class).orElse(null) == method).size();
+                            && enclosingMethod(node) == method).size();
                 }
             }
         }
@@ -56,6 +56,13 @@ public class SourceMetrics {
                         * 100 / 171, 0, 100)) : null;
         return new Metrics(types, methods, complexity, lines, methods == 0 ? 0 : (double) methodLines / methods,
                 maintainability, parsed, sources.size());
+    }
+
+    private static MethodDeclaration enclosingMethod(Node node) {
+        for (var parent = node.getParentNode(); parent.isPresent(); parent = parent.get().getParentNode()) {
+            if (parent.get() instanceof MethodDeclaration method) return method;
+        }
+        return null;
     }
 
     private static boolean isDecision(Node node) {

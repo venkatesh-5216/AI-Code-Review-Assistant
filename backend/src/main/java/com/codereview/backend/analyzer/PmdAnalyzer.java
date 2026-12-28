@@ -40,7 +40,6 @@ public class PmdAnalyzer {
     private void findDuplicates(List<Source> sources, List<Finding> findings) {
         var config = new CPDConfiguration();
         config.setMinimumTileSize(75);
-        config.setSkipLexicalErrors(true);
         try (var cpd = CpdAnalysis.create(config)) {
             for (Source source : sources) {
                 cpd.files().addSourceFile(FileId.fromPathLikeString(source.path()), source.code());

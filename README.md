@@ -39,6 +39,8 @@ cd backend
 
 With the backend running, open http://localhost:8080/api/health.
 
+To create an account or submit a review, use the PostgreSQL setup below. The bootstrap profile serves only the health check. If port 8080 is occupied, set `$env:PORT = '8081'` in the backend shell and `$env:CODELENS_PROXY_TARGET = 'http://localhost:8081'` in the frontend shell before starting them.
+
 ## Run with PostgreSQL
 
 Create a PostgreSQL database and a dedicated login with privileges to create objects in its schema. Flyway applies the migrations on startup. Set the variables from [.env.example](.env.example) in the backend shell. Spring Boot reads the shell environment, so copying the example file alone does not load it. Set the actual PostgreSQL port and use a fresh random JWT signing key.
@@ -81,7 +83,7 @@ Uploads are bounded by file size, expanded ZIP size, and entry count. The SpotBu
 
 The root Dockerfile packages the frontend with Spring Boot for same-origin hosting. The [Render Blueprint](render.yaml) provides a preview configuration using this GitHub repository. The [deployment and demo guide](docs/DEPLOYMENT.md) covers the worker, hosting configuration and presentation. A hosted URL remains pending.
 
-Watch the [5:12 captioned local walkthrough](docs/demo.mp4) for registration, Java submission, reports, documentation, and review history. It uses a disposable database and shows the application running locally.
+Watch the [5:30 captioned local walkthrough](docs/demo.mp4) for registration, Java submission, reports, documentation, and review history. The walkthrough uses a disposable database and ends with a setup note covering PostgreSQL, the bootstrap profile, and port conflicts.
 
 ## Two-week internship schedule
 
@@ -100,6 +102,6 @@ Watch the [5:12 captioned local walkthrough](docs/demo.mp4) for registration, Ja
 | 11 | Add review history and search | Tested pagination, project-name search, upload-type filters, and owner-only review deletion. |
 | 12 | Test and debug | GitHub Actions passed both jobs using Java 21, PostgreSQL 17 and Docker. The local packaged-app smoke test passed in Edge. |
 | 13 | Improve the interface and performance | Added responsive layouts, light and dark themes, real severity charts, loading states, and on-demand Monaco loading. |
-| 14 | Deploy and present | Published the private GitHub repository, prepared the Render preview configuration, and recorded a 5:12 local walkthrough. A verified hosted URL remains pending. |
+| 14 | Deploy and present | Published the private GitHub repository, prepared the Render preview configuration, and recorded a local walkthrough with updated setup guidance. A verified hosted URL remains pending. |
 
 The [internship checklist](docs/INTERNSHIP_CHECKLIST.md) maps these tasks and submission requirements to the original assignment. The [sample results](sample-tests/README.md) show observed analyzer output.

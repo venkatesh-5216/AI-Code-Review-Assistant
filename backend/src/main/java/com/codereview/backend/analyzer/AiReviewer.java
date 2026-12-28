@@ -60,8 +60,10 @@ public class AiReviewer {
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) return unavailable("FAILED");
             var choice = json.readTree(response.body()).path("choices").path(0);
-            if (!"stop".equals(choice.path("finish_reason").asText())) return unavailable("FAILED");
-            return parse(json.readTree(choice.path("message").path("content").asText()), sources);
+            if (!"stop".equals(choice.path("finish_reason").stringValue())) return unavailable("FAILED");
+            var content = choice.path("message").path("content").stringValue();
+            if (content == null) return unavailable("FAILED");
+            return parse(json.readTree(content), sources);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return unavailable("FAILED");
@@ -97,9 +99,7 @@ public class AiReviewer {
     }
 
     private static String field(JsonNode node, String name, int maxLength) {
-        var field = node.path(name);
-        if (!field.isTextual()) return "";
-        String value = field.asText().strip();
+        String value = node.path(name).stringValue("").strip();
         return value.length() <= maxLength ? value : "";
     }
 

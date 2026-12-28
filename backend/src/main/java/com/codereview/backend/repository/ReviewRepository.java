@@ -1,10 +1,12 @@
 package com.codereview.backend.repository;
 
 import com.codereview.backend.dto.ReviewData.*;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,19 +38,32 @@ public class ReviewRepository {
                 VALUES (?, ?, ?::jsonb, ?, ?, ?, ?) RETURNING id
                 """, Long.class, projectId, summary, json.writeValueAsString(analysis.metrics()),
                 analysis.aiStatus(), analysis.aiSummary(), analysis.documentation(), analysis.spotbugsStatus());
-        jdbc.batchUpdate("""
+        String insertFinding = """
                 INSERT INTO review_findings (review_id, severity, issue, explanation, suggestion, file_name, line_number, analyzer)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, findings, 100, (statement, finding) -> {
-            statement.setLong(1, reviewId);
-            statement.setString(2, finding.severity());
-            statement.setString(3, finding.issue());
-            statement.setString(4, finding.explanation());
-            statement.setString(5, finding.suggestion());
-            statement.setString(6, finding.fileName());
-            statement.setObject(7, finding.lineNumber(), java.sql.Types.INTEGER);
-            statement.setString(8, finding.analyzer());
-        });
+                """;
+        for (int start = 0; start < findings.size(); start += 100) {
+            var batch = findings.subList(start, Math.min(start + 100, findings.size()));
+            jdbc.batchUpdate(insertFinding, new BatchPreparedStatementSetter() {
+                @Override
+                public void setValues(PreparedStatement statement, int index) throws SQLException {
+                    Finding finding = batch.get(index);
+                    statement.setLong(1, reviewId);
+                    statement.setString(2, finding.severity());
+                    statement.setString(3, finding.issue());
+                    statement.setString(4, finding.explanation());
+                    statement.setString(5, finding.suggestion());
+                    statement.setString(6, finding.fileName());
+                    statement.setObject(7, finding.lineNumber(), java.sql.Types.INTEGER);
+                    statement.setString(8, finding.analyzer());
+                }
+
+                @Override
+                public int getBatchSize() {
+                    return batch.size();
+                }
+            });
+        }
         return reviewId;
     }
 

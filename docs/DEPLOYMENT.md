@@ -15,7 +15,7 @@ The Blueprint uses a free web service for the preview. Render blocks standard ou
 
 ## Record the 5–10 minute demo
 
-The [5:12 captioned local walkthrough](demo.mp4) covers the working application using a disposable PostgreSQL database. The outline below can be used when recording the deployed workflow after live services are configured.
+The [5:30 captioned local walkthrough](demo.mp4) uses a disposable PostgreSQL database and ends with current local setup guidance. The outline below can be used when recording the deployed workflow after live services are configured.
 
 - 0:00–1:00 — State the problem and show the React, Spring Boot, PostgreSQL and analysis flow.
 - 1:00–2:00 — Register, sign in and open the dashboard.
