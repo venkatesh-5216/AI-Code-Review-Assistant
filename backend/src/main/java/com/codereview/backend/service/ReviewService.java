@@ -3,10 +3,13 @@ package com.codereview.backend.service;
 import com.codereview.backend.analyzer.*;
 import com.codereview.backend.dto.ReviewData.*;
 import com.codereview.backend.repository.ReviewRepository;
+import com.codereview.backend.service.SourceReader.Language;
 import com.codereview.backend.service.SourceReader.Submission;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.concurrent.Semaphore;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,12 +25,13 @@ public class ReviewService {
     private final SourceMetrics metrics;
     private final AiReviewer ai;
     private final SourceDocumentation documentation;
+    private final ScriptAnalyzer scripts;
     private final TransactionTemplate transactions;
     private final Semaphore analysisSlots = new Semaphore(2);
 
     public ReviewService(ReviewRepository reviews, CheckstyleAnalyzer analyzer, PmdAnalyzer pmd,
                          SpotBugsAnalyzer spotbugs, SourceMetrics metrics, AiReviewer ai,
-                         SourceDocumentation documentation, TransactionTemplate transactions) {
+                         SourceDocumentation documentation, ScriptAnalyzer scripts, TransactionTemplate transactions) {
         this.reviews = reviews;
         this.analyzer = analyzer;
         this.pmd = pmd;
@@ -35,10 +39,12 @@ public class ReviewService {
         this.metrics = metrics;
         this.ai = ai;
         this.documentation = documentation;
+        this.scripts = scripts;
         this.transactions = transactions;
     }
 
     public Detail submit(long userId, String name, Submission submission, boolean aiRequested) {
+        var byLanguage = submission.sources().stream().collect(Collectors.groupingBy(source -> source.language()));
         if (!analysisSlots.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Analysis is busy. Try again shortly.");
         }
@@ -46,23 +52,42 @@ public class ReviewService {
         Analysis analysis;
         try {
             var sources = submission.sources();
-            findings.addAll(analyzer.analyze(sources));
-            findings.addAll(pmd.analyze(sources));
-            var bytecode = spotbugs.analyze(sources);
-            findings.addAll(bytecode.findings());
+            var java = byLanguage.getOrDefault(Language.JAVA, List.of());
+            var reference = new ArrayList<String>();
+            Metrics javaMetrics = null;
+            String spotbugsStatus = null;
+            if (!java.isEmpty()) {
+                findings.addAll(analyzer.analyze(java));
+                findings.addAll(pmd.analyze(java));
+                var bytecode = spotbugs.analyze(java);
+                findings.addAll(bytecode.findings());
+                spotbugsStatus = bytecode.status();
+                javaMetrics = metrics.measure(java);
+                String javaReference = documentation.generate(java);
+                if (javaReference != null) reference.add(javaReference);
+            }
+            for (Language language : List.of(Language.PYTHON, Language.JAVASCRIPT)) {
+                var files = byLanguage.get(language);
+                if (files == null) continue;
+                var result = scripts.analyze(language, files);
+                findings.addAll(result.findings());
+                if (!result.documentation().isBlank()) reference.add("# " + language.label() + "\n" + result.documentation());
+            }
             var aiResult = ai.analyze(sources, aiRequested);
             findings.addAll(aiResult.findings());
-            String reference = documentation.generate(sources);
             if (aiResult.documentation() != null) {
-                reference = (reference == null ? "" : reference) + "\n\n# AI documentation\n" + aiResult.documentation();
+                reference.add("# AI documentation\n" + aiResult.documentation());
             }
-            analysis = new Analysis(metrics.measure(sources), aiResult.status(), aiResult.summary(), reference,
-                    bytecode.status());
+            analysis = new Analysis(javaMetrics, aiResult.status(), aiResult.summary(),
+                    reference.isEmpty() ? null : String.join("\n\n", reference), spotbugsStatus);
         } finally {
             analysisSlots.release();
         }
-        String summary = "Analysis reported %d finding(s) across %d Java file(s)."
-                        .formatted(findings.size(), submission.sources().size());
+        String languages = Arrays.stream(Language.values()).filter(byLanguage::containsKey)
+                .map(language -> "%d %s".formatted(byLanguage.get(language).size(), language.label()))
+                .collect(Collectors.joining(", "));
+        String summary = "Analysis reported %d finding(s) across %d file(s) (%s)."
+                        .formatted(findings.size(), submission.sources().size(), languages);
         return transactions.execute(status -> {
             long id = reviews.insert(userId, name.strip(), submission.type(), summary, findings, analysis);
             return detail(userId, id);

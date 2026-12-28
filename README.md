@@ -1,12 +1,14 @@
 # AI Code Review Assistant
 
-AI Code Review Assistant helps students and developers triage Java code quality issues before submitting an assignment or opening a pull request. Paste a snippet, upload Java files, or submit a ZIP project to get findings with source locations and suggested fixes.
+AI Code Review Assistant helps students and developers review Java, Python, and JavaScript before submitting an assignment or opening a pull request. Paste a snippet, upload source files, or submit a mixed-language ZIP project to get findings with source locations and suggested fixes.
 
 ## Features
 
 - Checkstyle for style rules and PMD for code smells and duplicate code.
 - SpotBugs for bytecode findings when the isolated Docker worker is enabled.
 - JavaParser complexity metrics, maintainability index, and generated Java reference documentation.
+- Python AST and JavaScript parser checks for syntax and common code issues, with generated class and function outlines. Java files in mixed submissions still use the Java analyzers.
+- Full review exports in HTML and Markdown, with a print layout for saving as PDF from the browser.
 - Optional OpenAI review with per-submission consent. Reports identify which analyzer produced each finding.
 - JWT sign-in, BCrypt passwords, email password reset, and searchable review history scoped to the signed-in user.
 
@@ -30,7 +32,9 @@ flowchart LR
 
 ## Local development
 
-Install a Java 21 JDK, Node.js 22.12 or later, and PostgreSQL 17. Use the included Maven Wrapper. To verify Spring Boot without configuring PostgreSQL, start the health-only profile.
+Install a Java 21 JDK, Node.js 22.12 or later, and PostgreSQL 17. Use the included Maven Wrapper. For Python review, install Python 3 and make `python` available on Windows or `python3` on Linux/macOS. The backend uses the TypeScript parser from the frontend's `npm ci` installation for JavaScript review. To use custom locations, set `CODELENS_PYTHON`, `CODELENS_NODE`, or `CODELENS_TYPESCRIPT` in the backend terminal.
+
+To verify Spring Boot without configuring PostgreSQL, start the health-only profile.
 
 ```powershell
 cd backend
@@ -74,6 +78,7 @@ Set `OPENAI_API_KEY` for opt-in AI review. Set SMTP variables and a sender addre
 - Run `.\mvnw.cmd verify` from `backend`. To run the HTTP workflow, set `CODELENS_POSTGRES_TEST=true` and use a dedicated test database. To run the worker tests, set `CODELENS_TEST_SPOTBUGS_IMAGE` to a locally built worker image.
 - Run `npm ci` and `npm run build` from `frontend` for type checking and bundling. The [GitHub verification run](https://github.com/venkatesh-5216/AI-Code-Review-Assistant/actions/runs/52139258712) passed the frontend build, PostgreSQL workflow, and both isolated SpotBugs worker tests.
 - See the [sample inputs and observed findings](sample-tests/README.md) and [development progress](docs/PROGRESS.md).
+- Try the Python and JavaScript samples alongside `Dirty.java` in one review. The report labels each analyzer, scopes complexity metrics to Java, and lets you save the complete report in PDF, HTML, or Markdown.
 
 ## Security and limitations
 

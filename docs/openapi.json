@@ -354,7 +354,7 @@
         }
       },
       "post": {
-        "summary": "Review uploaded Java files or a ZIP",
+        "summary": "Review uploaded Java, Python, or JavaScript files or a ZIP",
         "requestBody": {
           "required": true,
           "content": {

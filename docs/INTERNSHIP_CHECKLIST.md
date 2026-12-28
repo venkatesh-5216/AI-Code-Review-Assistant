@@ -12,9 +12,11 @@ Reviewed the five linked tabs of the [Java AI Code Review Assistant assignment](
 
 ## What to prepare for submission
 
+The review page supports HTML and Markdown downloads and browser Save as PDF. The project also implements the multilingual bonus with Java, Python, and JavaScript, including mixed-language ZIP submissions and analyzer labels in reports. Java complexity metrics apply to Java files only.
+
 1. Run the app with PostgreSQL and verify SMTP password reset and an opted-in OpenAI review with your environment settings.
 2. Verify SpotBugs with the isolated Docker worker. Use the null-dereference sample and check that the report labels its result as SpotBugs.
 3. Publish to the approved GitHub repository and deploy on a host that can also run the SpotBugs worker. Verify the live URL.
-4. Record the 5–10 minute walkthrough and submit its link alongside the repository URL, deployed URL and sample results.
+4. Include the mixed-language review and report exports in the 5–10 minute walkthrough. Submit the video link alongside the repository URL, deployed URL, and sample results.
 
 See the [deployment and demo guide](DEPLOYMENT.md) and the [implementation and verification log](PROGRESS.md).

@@ -15,7 +15,7 @@ The Blueprint uses a free web service for the preview. Render blocks standard ou
 
 ## Record the 5–10 minute demo
 
-The [5:30 captioned local walkthrough](demo.mp4) uses a disposable PostgreSQL database and ends with current local setup guidance. The outline below can be used when recording the deployed workflow after live services are configured.
+The [5:30 captioned Java walkthrough](demo.mp4) uses a disposable PostgreSQL database. To demonstrate the current multilingual workflow, upload [Dirty.java](../sample-tests/Dirty.java), [MutableDefault.py](../sample-tests/MutableDefault.py), and [LooseEquality.js](../sample-tests/LooseEquality.js) together. Filter the results by analyzer to show how each language is checked. Correct the Python default argument or JavaScript equality comparison, run the review again, and download the HTML or Markdown report. Use **Save as PDF** to show the print layout.
 
 - 0:00–1:00 — State the problem and show the React, Spring Boot, PostgreSQL and analysis flow.
 - 1:00–2:00 — Register, sign in and open the dashboard.

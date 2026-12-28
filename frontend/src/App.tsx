@@ -2,10 +2,17 @@ import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } f
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, CodeXml, FileCode2, LayoutDashboard, LogOut, Moon, Plus, Sun, UserRound } from 'lucide-react'
 import { api, errorMessage } from './services/api'
+import { downloadReport, printReport } from './services/reportExport'
 import type { Detail, Profile, Review, Session } from './types/api'
 import './index.css'
 
-const JavaEditor = lazy(() => import('./components/JavaEditor'))
+const SourceEditor = lazy(() => import('./components/SourceEditor'))
+
+const sourceLanguages = {
+  java: { label: 'Java', filename: 'Main.java', extensions: /\.java$/i },
+  python: { label: 'Python', filename: 'main.py', extensions: /\.py$/i },
+  javascript: { label: 'JavaScript', filename: 'main.js', extensions: /\.(js|mjs|cjs)$/i },
+}
 
 type AuthMode = 'login' | 'register' | 'forgot-password' | 'reset-password'
 
@@ -56,7 +63,7 @@ function App() {
       <Route element={<><header className="top"><Brand /><div className="row">{theme}<Link to={user ? '/dashboard' : '/login'}>{user ? 'Dashboard' : 'Sign in'}</Link></div></header><Outlet /></>}>
         <Route index element={<main className="landing">
           <h1>AI Code Review Assistant</h1>
-          <p>Upload Java files or a ZIP project, or paste source code to get Checkstyle findings with file locations and suggested fixes.</p>
+          <p>Review Java, Python, and JavaScript. Paste code or upload files to get findings with source locations and suggested fixes.</p>
           <Link className="button" to={user ? '/reviews/new' : '/register'}>Start a review <ArrowRight size={18} /></Link>
         </main>} />
         {Object.keys(authLabels).map(key => <Route key={key} path={key} element={
@@ -170,7 +177,7 @@ function Dashboard() {
   return <><div className="heading"><h1>Dashboard</h1><Link className="button" to="/reviews/new"><Plus size={18} /> New review</Link></div>
     <section className="panel"><h2>Recent reviews</h2>
       {error ? <p role="alert" className="error">{error}</p> : !data ? <p role="status">Loading reviews…</p> :
-        data.length === 0 ? <p>Submit Java source to see your first review here.</p> :
+        data.length === 0 ? <p>Submit source code to see your first review here.</p> :
         <ul className="reviews">{data.map(review => <li key={review.id}><Link to={'/reviews/' + review.id}>
           <FileCode2 size={20} /><span><strong>{review.projectName}</strong><small>{new Date(review.createdAt).toLocaleString()}</small></span>
           <span>{review.findingCount} findings</span><ArrowRight size={16} />
@@ -213,7 +220,7 @@ function HistoryPage() {
       <label>Project name<input name="query" type="search" maxLength={120} /></label>
       <label>Submission type<select name="type">
         <option value="">All types</option><option value="PASTE">Pasted Java</option>
-        <option value="FILES">Java files</option><option value="ZIP">ZIP</option>
+        <option value="FILES">Source files</option><option value="ZIP">ZIP</option>
       </select></label>
       <button>Search</button>
     </form>
@@ -238,6 +245,8 @@ function HistoryPage() {
 function NewReview({ dark }: { dark: boolean }) {
   const [mode, setMode] = useState<'paste' | 'upload'>('paste')
   const [code, setCode] = useState('')
+  const [language, setLanguage] = useState<keyof typeof sourceLanguages>('java')
+  const [fileName, setFileName] = useState(sourceLanguages.java.filename)
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -249,10 +258,13 @@ function NewReview({ dark }: { dark: boolean }) {
     setError('')
     try {
       if (mode === 'upload') {
-        if (files.length === 0) { setError('Choose Java files or a ZIP project.'); return }
+        if (files.length === 0) { setError('Choose source files or a ZIP project.'); return }
         for (const file of files) form.append('files', file)
       } else if (!code.trim()) {
-        setError('Enter Java source in the editor.')
+        setError('Enter source code in the editor.')
+        return
+      } else if (!sourceLanguages[language].extensions.test(fileName)) {
+        setError(`Use a ${sourceLanguages[language].label} filename, such as ${sourceLanguages[language].filename}.`)
         return
       }
       const aiReview = form.get('aiReview') === 'on'
@@ -269,25 +281,32 @@ function NewReview({ dark }: { dark: boolean }) {
   return <><h1>New review</h1><form className="panel" onSubmit={submit}>
     <label>Project name<input name="projectName" maxLength={120} required /></label>
     <fieldset><legend>Source</legend><div className="row">
-      <label className="choice"><input type="radio" checked={mode === 'paste'} onChange={() => setMode('paste')} /> Paste Java</label>
+      <label className="choice"><input type="radio" checked={mode === 'paste'} onChange={() => setMode('paste')} /> Paste code</label>
       <label className="choice"><input type="radio" checked={mode === 'upload'} onChange={() => setMode('upload')} /> Upload files</label>
     </div></fieldset>
     {mode === 'paste' ? <>
-      <label>File name<input name="fileName" defaultValue="Main.java" maxLength={120} required /></label>
+      <label>Language<select value={language} onChange={event => {
+        const selected = event.target.value as keyof typeof sourceLanguages
+        setLanguage(selected)
+        setFileName(sourceLanguages[selected].filename)
+      }}>
+        {Object.entries(sourceLanguages).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
+      </select></label>
+      <label>File name<input name="fileName" value={fileName} onChange={event => setFileName(event.target.value)} maxLength={120} required /></label>
       <div className="editor"><Suspense fallback={<p role="status">Loading editor…</p>}>
-        <JavaEditor dark={dark} code={code} onChange={setCode} />
+        <SourceEditor language={language} dark={dark} code={code} onChange={setCode} />
       </Suspense></div>
     </> : <div className="drop" onDragOver={event => event.preventDefault()} onDrop={event => {
       event.preventDefault(); setFiles(Array.from(event.dataTransfer.files))
     }}>
-      <label>Drop Java files or one ZIP, or choose files
-        <input type="file" accept=".java,.zip" multiple onChange={event => setFiles(Array.from(event.target.files ?? []))} />
+      <label>Drop Java, Python, or JavaScript files, or one ZIP
+        <input type="file" accept=".java,.py,.js,.mjs,.cjs,.zip" multiple onChange={event => setFiles(Array.from(event.target.files ?? []))} />
       </label>
       {files.length > 0 && <p>{files.map(file => file.name).join(', ')}</p>}
     </div>}
-    <label className="choice"><input type="checkbox" name="aiReview" /> Include an AI review (sends submitted Java source to OpenAI)</label>
+    <label className="choice"><input type="checkbox" name="aiReview" /> Include an AI review (sends submitted source to OpenAI)</label>
     {error && <p className="error" role="alert">{error}</p>}
-    <button disabled={busy}>{busy ? 'Analyzing Java…' : 'Run analysis'}</button>
+    <button disabled={busy}>{busy ? 'Analyzing…' : 'Run analysis'}</button>
   </form></>
 }
 
@@ -295,13 +314,20 @@ function ReviewDetail() {
   const { id } = useParams()
   const { data, error } = useResource<Detail>('/reviews/' + id)
   const [analyzer, setAnalyzer] = useState('')
+  const [exportError, setExportError] = useState('')
   if (error) return <p className="error" role="alert">{error}</p>
   if (!data) return <p role="status">Loading review…</p>
   const metrics = data.analysis?.metrics
   const findings = data.findings.filter(finding => !analyzer || finding.analyzer === analyzer)
   return <><Link to="/reviews">Back to history</Link><h1>{data.review.projectName}</h1>
     <p>{data.review.summary}</p>
-    {metrics && <section className="panel report-section"><h2>Complexity metrics</h2>
+    <div className="row report-section" role="group" aria-label="Export full report">
+      <button type="button" onClick={() => setExportError(printReport(data) ? '' : 'Allow pop-ups to open the PDF print dialog.')}>Save as PDF</button>
+      <button type="button" onClick={() => downloadReport(data, 'html')}>Download HTML</button>
+      <button type="button" onClick={() => downloadReport(data, 'md')}>Download Markdown</button>
+    </div>
+    {exportError && <p className="error" role="alert">{exportError}</p>}
+    {metrics && <section className="panel report-section"><h2>Java complexity metrics</h2>
       <dl className="metrics">
         <div><dt>Types</dt><dd>{metrics.classes}</dd></div>
         <div><dt>Methods</dt><dd>{metrics.methods}</dd></div>
@@ -316,7 +342,7 @@ function ReviewDetail() {
     {data.analysis?.aiStatus && <section className="panel report-section"><h2>AI review</h2>
       <p>{data.analysis.aiSummary || analysisStatus(data.analysis.aiStatus)}</p>
     </section>}
-    {data.analysis?.documentation && <details className="panel report-section"><summary>Generated Java documentation</summary>
+    {data.analysis?.documentation && <details className="panel report-section"><summary>Generated source documentation</summary>
       <pre className="documentation">{data.analysis.documentation}</pre>
     </details>}
     <label className="report-section">Filter findings by analyzer

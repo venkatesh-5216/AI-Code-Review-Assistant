@@ -17,21 +17,42 @@ public class SourceReader {
     private static final int ENTRY_LIMIT = 512;
     private static final int SOURCE_LIMIT = 100;
     private static final Set<String> IGNORED = Set.of(".git", ".idea", ".gradle", ".mvn",
-            "__macosx", "node_modules", "target", "build", "out", "vendor", ".settings");
-    public record Source(String path, String code) {}
+            "__macosx", "node_modules", "target", "build", "out", "vendor", ".settings",
+            ".venv", "venv", "__pycache__");
+    public enum Language {
+        JAVA("Java"), PYTHON("Python"), JAVASCRIPT("JavaScript");
+
+        private final String label;
+
+        Language(String label) { this.label = label; }
+
+        public String label() { return label; }
+
+        static Language fromPath(String path) {
+            String file = path.toLowerCase(Locale.ROOT);
+            if (file.endsWith(".java")) return JAVA;
+            if (file.endsWith(".py")) return PYTHON;
+            if (file.endsWith(".js") || file.endsWith(".mjs") || file.endsWith(".cjs")) return JAVASCRIPT;
+            return null;
+        }
+    }
+
+    public record Source(String path, String code) {
+        public Language language() { return Language.fromPath(path); }
+    }
     public record Submission(String type, List<Source> sources) {}
 
     public Submission paste(String name, String code) {
         String path = safePath(name);
-        if (path.contains("/") || !javaFile(path)) {
-            throw invalid("Provide a Java file name such as Main.java");
+        if (path.contains("/") || Language.fromPath(path) == null) {
+            throw invalid("Use a filename ending in .java, .py, .js, .mjs or .cjs");
         }
         return new Submission("PASTE", List.of(source(path, code.getBytes(StandardCharsets.UTF_8))));
     }
 
     public Submission files(List<MultipartFile> files) {
         if (files.isEmpty() || files.size() > SOURCE_LIMIT) {
-            throw invalid("Select between 1 and 100 Java files, or one ZIP");
+            throw invalid("Select between 1 and 100 source files, or one ZIP");
         }
         try {
             if (files.size() == 1 && Optional.ofNullable(files.getFirst().getOriginalFilename())
@@ -42,8 +63,8 @@ public class SourceReader {
             long total = 0;
             for (MultipartFile file : files) {
                 String name = safePath(file.getOriginalFilename());
-                if (name.contains("/") || !javaFile(name)) {
-                    throw invalid("Uploads must contain Java files or a single ZIP");
+                if (name.contains("/") || Language.fromPath(name) == null) {
+                    throw invalid("Upload Java, Python or JavaScript files, or one ZIP");
                 }
                 try (InputStream stream = file.getInputStream()) {
                     byte[] data = stream.readNBytes(FILE_LIMIT + 1);
@@ -56,7 +77,7 @@ public class SourceReader {
             }
             return new Submission("FILES", List.copyOf(result.values()));
         } catch (IOException error) {
-            throw invalid("The upload could not be read as Java source or a valid ZIP");
+            throw invalid("The upload could not be read as source text or a valid ZIP");
         }
     }
 
@@ -75,7 +96,7 @@ public class SourceReader {
                     throw invalid("ZIP contains more than 512 entries");
                 }
                 String name = safePath(entry.getName());
-                boolean retain = !entry.isDirectory() && javaFile(name) && Arrays.stream(name.split("/"))
+                boolean retain = !entry.isDirectory() && Language.fromPath(name) != null && Arrays.stream(name.split("/"))
                         .map(part -> part.toLowerCase(Locale.ROOT)).noneMatch(IGNORED::contains);
                 int remaining = (int) (TOTAL_LIMIT - total);
                 if (retain) {
@@ -85,7 +106,7 @@ public class SourceReader {
                     }
                     total += data.length;
                     if (result.size() == SOURCE_LIMIT) {
-                        throw invalid("ZIP contains more than 100 Java files");
+                        throw invalid("ZIP contains more than 100 supported source files");
                     }
                     add(result, source(name, data));
                 } else {
@@ -97,7 +118,7 @@ public class SourceReader {
             throw invalid("ZIP entry names must use UTF-8");
         }
         if (result.isEmpty()) {
-            throw invalid("ZIP contains no supported Java sources");
+            throw invalid("ZIP contains no Java, Python or JavaScript sources");
         }
         return List.copyOf(result.values());
     }
@@ -118,13 +139,13 @@ public class SourceReader {
 
     private static void add(Map<String, Source> sources, Source source) {
         if (sources.putIfAbsent(source.path().toLowerCase(Locale.ROOT), source) != null) {
-            throw invalid("Duplicate Java source path");
+            throw invalid("Duplicate source path");
         }
     }
 
     private static Source source(String path, byte[] data) {
         if (data.length > FILE_LIMIT) {
-            throw invalid("A Java file exceeds 256 KiB");
+            throw invalid("A source file exceeds 256 KiB");
         }
         try {
             String code = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data)).toString();
@@ -132,16 +153,12 @@ public class SourceReader {
                 code = code.substring(1);
             }
             if (code.isBlank() || code.indexOf(0) >= 0) {
-                throw invalid("Java source must contain non-empty UTF-8 text");
+                throw invalid("Source must contain non-empty UTF-8 text");
             }
             return new Source(path, code);
         } catch (CharacterCodingException error) {
-            throw invalid("Java source must use UTF-8");
+            throw invalid("Source must use UTF-8");
         }
-    }
-
-    private static boolean javaFile(String name) {
-        return name.toLowerCase(Locale.ROOT).endsWith(".java");
     }
 
     private static String safePath(String name) {

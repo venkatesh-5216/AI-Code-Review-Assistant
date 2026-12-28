@@ -11,9 +11,29 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class SourceReaderTests {
     private final SourceReader sources = new SourceReader();
+
+    @Test
+    void acceptsMixedLanguageUploadsAndPreservesFileNames() {
+        var submission = sources.files(List.of(
+                file("Main.java", "class Main {}"),
+                file("script.py", "def main(): pass"),
+                file("module.MJS", "export const value = 1;")));
+
+        assertThat(submission.sources()).extracting(SourceReader.Source::language)
+                .containsExactly(SourceReader.Language.JAVA, SourceReader.Language.PYTHON, SourceReader.Language.JAVASCRIPT);
+        assertThat(submission.sources()).extracting(SourceReader.Source::path)
+                .containsExactly("Main.java", "script.py", "module.MJS");
+    }
+
+    @Test
+    void rejectsUnsupportedLanguageForPaste() {
+        assertThatThrownBy(() -> sources.paste("notes.txt", "Some text"))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("filename");
+    }
 
     @Test
     void rejectsOversizedJavaSource() {
@@ -45,5 +65,9 @@ class SourceReaderTests {
         var file = new MockMultipartFile("files", "Broken.java", "text/plain", new byte[]{(byte) 0xFF});
         assertThatThrownBy(() -> sources.files(List.of(file)))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("UTF-8");
+    }
+
+    private static MockMultipartFile file(String name, String content) {
+        return new MockMultipartFile("files", name, "text/plain", content.getBytes(StandardCharsets.UTF_8));
     }
 }
