@@ -16,5 +16,6 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=backend /app/target/backend-*.jar /app/codelens.jar
 USER 65534:65534
+ENV PORT=8080
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/codelens.jar"]

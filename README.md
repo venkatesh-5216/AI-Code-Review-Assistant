@@ -37,9 +37,9 @@ cd backend
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=bootstrap"
 ```
 
-With the backend running, open http://localhost:8080/api/health.
+With the backend running, open http://localhost:8081/api/health.
 
-To create an account or submit a review, use the PostgreSQL setup below. The bootstrap profile serves only the health check. If port 8080 is occupied, set `$env:PORT = '8081'` in the backend shell and `$env:CODELENS_PROXY_TARGET = 'http://localhost:8081'` in the frontend shell before starting them.
+To create an account or submit a review, use the PostgreSQL setup below. The bootstrap profile serves only the health check. Spring Boot listens on port 8081 locally, and Vite forwards API requests there. If you choose a different backend port, set `PORT` in the backend shell and `CODELENS_PROXY_TARGET` in the frontend shell to match.
 
 ## Run with PostgreSQL
 
