@@ -83,11 +83,17 @@ public class ReviewService {
         } finally {
             analysisSlots.release();
         }
-        String languages = Arrays.stream(Language.values()).filter(byLanguage::containsKey)
-                .map(language -> "%d %s".formatted(byLanguage.get(language).size(), language.label()))
-                .collect(Collectors.joining(", "));
-        String summary = "Analysis reported %d finding(s) across %d file(s) (%s)."
-                        .formatted(findings.size(), submission.sources().size(), languages);
+        String summary;
+        if (byLanguage.size() == 1 && byLanguage.containsKey(Language.JAVA)) {
+            summary = "Analysis reported %d finding(s) across %d Java file(s)."
+                    .formatted(findings.size(), submission.sources().size());
+        } else {
+            String languages = Arrays.stream(Language.values()).filter(byLanguage::containsKey)
+                    .map(language -> "%d %s".formatted(byLanguage.get(language).size(), language.label()))
+                    .collect(Collectors.joining(", "));
+            summary = "Analysis reported %d finding(s) across %d file(s) (%s)."
+                    .formatted(findings.size(), submission.sources().size(), languages);
+        }
         return transactions.execute(status -> {
             long id = reviews.insert(userId, name.strip(), submission.type(), summary, findings, analysis);
             return detail(userId, id);
