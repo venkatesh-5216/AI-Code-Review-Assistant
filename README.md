@@ -9,6 +9,7 @@ AI Code Review Assistant helps students and developers review Java, Python, and 
 - JavaParser complexity metrics, maintainability index, and generated Java reference documentation.
 - Python AST and JavaScript parser checks for syntax and common code issues, with generated class and function outlines. Java files in mixed submissions still use the Java analyzers.
 - Full review exports in HTML and Markdown, with a print layout for saving as PDF from the browser.
+- One-click multilingual sample with a fixed follow-up review. Compare any two saved reviews to see resolved and new findings, severity changes, and Java complexity side by side.
 - Optional OpenAI review with per-submission consent. Reports identify which analyzer produced each finding.
 - JWT sign-in, BCrypt passwords, email password reset, and searchable review history scoped to the signed-in user.
 

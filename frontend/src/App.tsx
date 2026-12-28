@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CodeXml, FileCode2, LayoutDashboard, LogOut, Moon, Plus, Sun, UserRound } from 'lucide-react'
 import { api, errorMessage } from './services/api'
+import { demoProjectName, runDemoReview } from './services/demoReview'
 import { downloadReport, printReport } from './services/reportExport'
+import ReviewComparison from './components/ReviewComparison'
 import type { Detail, Profile, Review, Session } from './types/api'
 import './index.css'
 
@@ -73,7 +75,7 @@ function App() {
       <Route element={user ? <Workspace theme={theme} user={user} onSignOut={signOut} /> : <Navigate to="/login" replace />}>
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="reviews/new" element={<NewReview dark={dark} />} />
-        <Route path="reviews" element={<HistoryPage />} />
+        <Route path="reviews" element={<ReviewsRoute />} />
         <Route path="reviews/:id" element={<ReviewDetail />} />
         <Route path="profile" element={user && <ProfilePage user={user} onUpdate={setUser} />} />
       </Route>
@@ -185,7 +187,34 @@ function Dashboard() {
     </section></>
 }
 
-function HistoryPage() {
+function reviewId(value: string | null) {
+  return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined
+}
+
+function ReviewsRoute() {
+  const [params] = useSearchParams()
+  const before = reviewId(params.get('before'))
+  const after = reviewId(params.get('after'))
+  if (params.has('after')) {
+    return before && after && before !== after
+      ? <ComparisonPage before={before} after={after} />
+      : <p>Select two different reviews from <Link to="/reviews">review history</Link>.</p>
+  }
+  return <HistoryPage key={before ?? 'history'} before={before} />
+}
+
+function ComparisonPage({ before, after }: { before: number; after: number }) {
+  const baseline = useResource<Detail>('/reviews/' + before)
+  const comparison = useResource<Detail>('/reviews/' + after)
+  if (baseline.error || comparison.error) {
+    return <><p className="error" role="alert">{baseline.error || comparison.error}</p>
+      <Link to="/reviews">Back to review history</Link></>
+  }
+  if (!baseline.data || !comparison.data) return <p role="status">Loading reviews to compare…</p>
+  return <ReviewComparison before={baseline.data} after={comparison.data} />
+}
+
+function HistoryPage({ before }: { before?: number }) {
   const [search, setSearch] = useState({ query: '', type: '', page: 0 })
   const [revision, setRevision] = useState(0)
   const [removing, setRemoving] = useState<number | null>(null)
@@ -211,7 +240,9 @@ function HistoryPage() {
     }
   }
 
-  return <><h1>Review history</h1><section className="panel">
+  return <><h1>{before ? 'Choose a review to compare' : 'Review history'}</h1>
+    {before && <p>Choose the later version of the project. <Link to="/reviews">Cancel comparison</Link></p>}
+    <section className="panel">
     <form onSubmit={event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
@@ -219,7 +250,7 @@ function HistoryPage() {
     }}>
       <label>Project name<input name="query" type="search" maxLength={120} /></label>
       <label>Submission type<select name="type">
-        <option value="">All types</option><option value="PASTE">Pasted Java</option>
+        <option value="">All types</option><option value="PASTE">Pasted code</option>
         <option value="FILES">Source files</option><option value="ZIP">ZIP</option>
       </select></label>
       <button>Search</button>
@@ -230,8 +261,12 @@ function HistoryPage() {
     <ul className="history-list">{result.data?.map(review => <li key={review.id}>
       <Link to={'/reviews/' + review.id}>{review.projectName}</Link>
       <span>{new Date(review.createdAt).toLocaleString()} · {review.findingCount} findings</span>
-      <button type="button" disabled={removing !== null} onClick={() => void remove(review)}
-        aria-label={'Delete review for ' + review.projectName}>Delete</button>
+      {before ? (
+        review.id === before ? <span>Baseline review</span> :
+          <Link className="button" to={`/reviews?before=${before}&after=${review.id}`}
+            aria-label={'Compare with ' + review.projectName}>Compare</Link>
+      ) : <button type="button" disabled={removing !== null} onClick={() => void remove(review)}
+        aria-label={'Delete review for ' + review.projectName}>Delete</button>}
     </li>)}</ul>
     <div className="row">
       <button type="button" disabled={!search.page || removing !== null} onClick={() =>
@@ -250,10 +285,26 @@ function NewReview({ dark }: { dark: boolean }) {
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sampleBusy, setSampleBusy] = useState(false)
+  const [sampleError, setSampleError] = useState('')
   const navigate = useNavigate()
+  async function runSample() {
+    setSampleBusy(true)
+    setSampleError('')
+    try {
+      const id = await runDemoReview('before')
+      navigate('/reviews/' + id, { state: { sample: true } })
+    } catch (failure) {
+      setSampleError(errorMessage(failure))
+    } finally {
+      setSampleBusy(false)
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (busy || sampleBusy) return
     setBusy(true)
     setError('')
     try {
@@ -278,7 +329,16 @@ function NewReview({ dark }: { dark: boolean }) {
       setBusy(false)
     }
   }
-  return <><h1>New review</h1><form className="panel" onSubmit={submit}>
+  return <><h1>New review</h1>
+    <section className="panel report-section">
+      <h2>Try the multilingual sample</h2>
+      <p>Review three prepared Java, Python, and JavaScript files, then compare the original findings with a fixed version.</p>
+      <button type="button" disabled={busy || sampleBusy} onClick={runSample}>
+        {sampleBusy ? 'Reviewing sample…' : 'Run sample review'}
+      </button>
+      {sampleError && <p className="error" role="alert">{sampleError}</p>}
+    </section>
+    <form className="panel" onSubmit={submit}>
     <label>Project name<input name="projectName" maxLength={120} required /></label>
     <fieldset><legend>Source</legend><div className="row">
       <label className="choice"><input type="radio" checked={mode === 'paste'} onChange={() => setMode('paste')} /> Paste code</label>
@@ -306,7 +366,7 @@ function NewReview({ dark }: { dark: boolean }) {
     </div>}
     <label className="choice"><input type="checkbox" name="aiReview" /> Include an AI review (sends submitted source to OpenAI)</label>
     {error && <p className="error" role="alert">{error}</p>}
-    <button disabled={busy}>{busy ? 'Analyzing…' : 'Run analysis'}</button>
+    <button disabled={busy || sampleBusy}>{busy ? 'Analyzing…' : 'Run analysis'}</button>
   </form></>
 }
 
@@ -315,12 +375,37 @@ function ReviewDetail() {
   const { data, error } = useResource<Detail>('/reviews/' + id)
   const [analyzer, setAnalyzer] = useState('')
   const [exportError, setExportError] = useState('')
+  const [demoBusy, setDemoBusy] = useState(false)
+  const [demoError, setDemoError] = useState('')
+  const location = useLocation()
+  const navigate = useNavigate()
   if (error) return <p className="error" role="alert">{error}</p>
   if (!data) return <p role="status">Loading review…</p>
+  const isDemo = location.state?.sample === true && data.review.projectName === demoProjectName
+  const baselineId = data.review.id
+  async function compareSample() {
+    setDemoBusy(true)
+    setDemoError('')
+    try {
+      const fixedId = await runDemoReview('after')
+      navigate(`/reviews?before=${baselineId}&after=${fixedId}`)
+    } catch (failure) {
+      setDemoError(errorMessage(failure))
+    } finally {
+      setDemoBusy(false)
+    }
+  }
   const metrics = data.analysis?.metrics
   const findings = data.findings.filter(finding => !analyzer || finding.analyzer === analyzer)
   return <><Link to="/reviews">Back to history</Link><h1>{data.review.projectName}</h1>
     <p>{data.review.summary}</p>
+    <div className="row report-section">
+      <Link to={`/reviews?before=${baselineId}`}>Compare with another review</Link>
+      {isDemo && <button type="button" disabled={demoBusy} onClick={compareSample}>
+        {demoBusy ? 'Reviewing fixed sample…' : 'Run fixed sample and compare'}
+      </button>}
+    </div>
+    {demoError && <p className="error" role="alert">{demoError}</p>}
     <div className="row report-section" role="group" aria-label="Export full report">
       <button type="button" onClick={() => setExportError(printReport(data) ? '' : 'Allow pop-ups to open the PDF print dialog.')}>Save as PDF</button>
       <button type="button" onClick={() => downloadReport(data, 'html')}>Download HTML</button>
