@@ -33,6 +33,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Prepare language analyzers
+        run: |
+          python3 --version
+          npm ci --prefix frontend
       - name: Build isolated SpotBugs worker
         run: docker build --tag codelens-spotbugs:ci backend/spotbugs-worker
       - name: Run unit, PostgreSQL HTTP, and Docker worker tests
@@ -63,4 +72,5 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run build

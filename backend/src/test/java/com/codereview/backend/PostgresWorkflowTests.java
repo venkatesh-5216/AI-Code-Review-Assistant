@@ -87,6 +87,18 @@ class PostgresWorkflowTests {
             assertThat(zip.body()).contains("1 Java file").doesNotContain("Ignored.java");
             assertStatus(upload(client, jwt, true, "../Escape.java"), 400);
 
+            var mixed = upload(client, jwt, true, "src/Main.java", "tools/items.py", "web/compare.mjs",
+                    ".venv/Ignored.py", "node_modules/ignored.js");
+            assertStatus(mixed, 201);
+            assertThat(mixed.body()).contains("1 Java, 1 Python, 1 JavaScript", "\"totalFiles\":1",
+                    "MutableDefaultArgument", "\"analyzer\":\"Python AST\"", "tools/items.py",
+                    "LooseEquality", "\"analyzer\":\"JavaScript AST\"", "web/compare.mjs")
+                    .doesNotContain("Ignored.py", "ignored.js");
+            String mixedId = field(mixed.body(), "\"id\"\\s*:\\s*(\\d+)");
+            var savedMixed = send(client, "GET", "/reviews/" + mixedId, null, jwt);
+            assertStatus(savedMixed, 200);
+            assertThat(savedMixed.body()).contains("MutableDefaultArgument", "LooseEquality");
+
             assertStatus(send(client, "POST", "/auth/logout", null, jwt), 204);
             assertStatus(send(client, "GET", "/auth/profile", null, jwt), 401);
             String oldSession = login(client, credentials);
@@ -119,7 +131,10 @@ class PostgresWorkflowTests {
             try (var zip = new ZipOutputStream(bytes)) {
                 for (String name : names) {
                     zip.putNextEntry(new ZipEntry(name));
-                    zip.write("class Example {}".getBytes(StandardCharsets.UTF_8));
+                    String code = name.endsWith(".py") ? "def add(value, items=[]): return items"
+                            : name.endsWith(".mjs") ? "export const equal = (left, right) => left == right;"
+                            : "class Example {}";
+                    zip.write(code.getBytes(StandardCharsets.UTF_8));
                     zip.closeEntry();
                 }
             }
