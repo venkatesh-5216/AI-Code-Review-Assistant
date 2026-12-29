@@ -40,6 +40,8 @@ button:disabled { cursor: wait; opacity: .65; }
 form { display: grid; gap: 1rem; }
 label { display: grid; gap: .35rem; }
 input:not([type=radio]) { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .7rem; color: var(--ink); }
+.source-versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.source-versions textarea { width: 100%; resize: vertical; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: .5rem; padding: .65rem; font-family: monospace; }
 .row, .heading { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .heading { justify-content: space-between; margin-bottom: 1rem; }
 .heading h1, .findings h2 { margin: 0; }

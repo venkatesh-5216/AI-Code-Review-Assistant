@@ -13,7 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Component
 public class SourceReader {
     private static final int FILE_LIMIT = 256 * 1024;
-    private static final int TOTAL_LIMIT = 8 * 1024 * 1024;
+    static final int TOTAL_LIMIT = 8 * 1024 * 1024;
     private static final int ENTRY_LIMIT = 512;
     private static final int SOURCE_LIMIT = 100;
     private static final Set<String> IGNORED = Set.of(".git", ".idea", ".gradle", ".mvn",
@@ -57,7 +57,9 @@ public class SourceReader {
         try {
             if (files.size() == 1 && Optional.ofNullable(files.getFirst().getOriginalFilename())
                     .orElse("").toLowerCase(Locale.ROOT).endsWith(".zip")) {
-                return new Submission("ZIP", archive(files.getFirst()));
+                var file = files.getFirst();
+                if (file.getSize() > TOTAL_LIMIT) throw invalid("ZIP exceeds 8 MiB");
+                return new Submission("ZIP", archive(file.getInputStream(), false));
             }
             Map<String, Source> result = new LinkedHashMap<>();
             long total = 0;
@@ -81,14 +83,20 @@ public class SourceReader {
         }
     }
 
-    private List<Source> archive(MultipartFile file) throws IOException {
-        if (file.getSize() > TOTAL_LIMIT) {
-            throw invalid("ZIP exceeds 8 MiB");
+    public Submission github(byte[] data) {
+        if (data.length > TOTAL_LIMIT) throw invalid("GitHub archive exceeds 8 MiB");
+        try {
+            return new Submission("GITHUB", archive(new ByteArrayInputStream(data), true));
+        } catch (IOException error) {
+            throw invalid("GitHub did not provide a readable ZIP archive");
         }
+    }
+
+    private List<Source> archive(InputStream input, boolean stripRoot) throws IOException {
         Map<String, Source> result = new LinkedHashMap<>();
         long total = 0;
         int count = 0;
-        try (var zip = new ZipInputStream(file.getInputStream(), StandardCharsets.UTF_8)) {
+        try (var zip = new ZipInputStream(input, StandardCharsets.UTF_8)) {
             byte[] discardBuffer = new byte[8192];
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
@@ -96,6 +104,8 @@ public class SourceReader {
                     throw invalid("ZIP contains more than 512 entries");
                 }
                 String name = safePath(entry.getName());
+                int root = name.indexOf('/');
+                if (stripRoot && root >= 0) name = name.substring(root + 1);
                 boolean retain = !entry.isDirectory() && Language.fromPath(name) != null && Arrays.stream(name.split("/"))
                         .map(part -> part.toLowerCase(Locale.ROOT)).noneMatch(IGNORED::contains);
                 int remaining = (int) (TOTAL_LIMIT - total);

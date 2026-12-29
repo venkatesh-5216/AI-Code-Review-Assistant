@@ -10,8 +10,12 @@ AI Code Review Assistant helps students and developers review Java, Python, and 
 - Python AST and JavaScript parser checks for syntax and common code issues, with generated class and function outlines. Java files in mixed submissions still use the Java analyzers.
 - Full review exports in HTML and Markdown, with a print layout for saving as PDF from the browser.
 - One-click multilingual sample with a fixed follow-up review. Compare any two saved reviews to see resolved and new findings, severity changes, and Java complexity side by side.
+- Public GitHub repository imports and a side-by-side diff for comparing two pasted versions.
+- Defensive security checks for common risky source patterns, plus a finding-based quality score on reviews, reports, comparisons, and the dashboard.
 - Optional OpenAI review with per-submission consent. Reports identify which analyzer produced each finding.
 - JWT sign-in, BCrypt passwords, email password reset, and searchable review history scoped to the signed-in user.
+
+The quality score starts at 100 and deducts 12 points per error, 5 per warning, and 1 per info finding, with a floor of zero. It reflects the analyzers that ran and is a triage aid. The security checks flag patterns for review, including dynamic code execution, dynamic HTML assignment, and unsafe deserialization.
 
 ## Stack and architecture
 
@@ -75,6 +79,7 @@ Set `OPENAI_API_KEY` for opt-in AI review. Set SMTP variables and a sender addre
 
 ## API and testing
 
+- The [CodeRabbit IDE guide](https://docs.coderabbit.ai/ide) informed the workflow for running a review, inspecting individual findings, and verifying fixes. The [assignment checklist](docs/INTERNSHIP_CHECKLIST.md) maps this project to its internship requirements.
 - Import the [OpenAPI contract](docs/openapi.json) into Swagger Editor or Postman. See the [API guide](docs/API_DOCUMENTATION.md) for endpoint behavior and upload limits.
 - Run `.\mvnw.cmd verify` from `backend`. To run the HTTP workflow, set `CODELENS_POSTGRES_TEST=true` and use a dedicated test database. To run the worker tests, set `CODELENS_TEST_SPOTBUGS_IMAGE` to a locally built worker image.
 - Run `npm ci` and `npm run build` from `frontend` for type checking and bundling. The [GitHub verification run](https://github.com/venkatesh-5216/AI-Code-Review-Assistant/actions/runs/52139258712) passed the frontend build, PostgreSQL workflow, and both isolated SpotBugs worker tests.

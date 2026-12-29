@@ -74,7 +74,8 @@
                     "type": "string",
                     "maxLength": 72,
                     "minLength": 12
-                  }
+                  },
+                  "confirmPassword": { "type": "string", "maxLength": 72, "description": "When supplied, must match password." }
                 }
               }
             }
@@ -222,7 +223,8 @@
                     "type": "string",
                     "maxLength": 72,
                     "minLength": 12
-                  }
+                  },
+                  "confirmPassword": { "type": "string", "maxLength": 72, "description": "When supplied, must match password." }
                 }
               }
             }
@@ -317,7 +319,8 @@
               "enum": [
                 "PASTE",
                 "FILES",
-                "ZIP"
+                "ZIP",
+                "GITHUB"
               ]
             }
           },
@@ -473,6 +476,77 @@
         }
       }
     },
+    "/reviews/github": {
+      "post": {
+        "summary": "Review a public GitHub repository's default branch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["projectName", "repository"],
+                "properties": {
+                  "projectName": { "type": "string", "maxLength": 120 },
+                  "repository": { "type": "string", "maxLength": 200, "example": "owner/repository" },
+                  "aiReview": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Review created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Detail" } } } },
+          "400": { "description": "Invalid repository or archive exceeds limits" },
+          "401": { "description": "Missing or invalid bearer token" },
+          "404": { "description": "Public repository not found" },
+          "502": { "description": "GitHub archive unavailable" },
+          "503": { "description": "Import or analysis is temporarily unavailable" }
+        }
+      }
+    },
+    "/reviews/compare": {
+      "post": {
+        "summary": "Analyze both versions of a source file and save the two reviews together",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["projectName", "fileName", "before", "after"],
+                "properties": {
+                  "projectName": { "type": "string", "maxLength": 110 },
+                  "fileName": { "type": "string", "maxLength": 120 },
+                  "before": { "type": "string", "maxLength": 262144 },
+                  "after": { "type": "string", "maxLength": 262144 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Both reviews created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["beforeId", "afterId"],
+                  "properties": {
+                    "beforeId": { "type": "integer", "format": "int64" },
+                    "afterId": { "type": "integer", "format": "int64" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid source or filename" },
+          "401": { "description": "Missing or invalid bearer token" },
+          "503": { "description": "Analysis is temporarily unavailable" }
+        }
+      }
+    },
     "/reviews/{id}": {
       "parameters": [
         {
@@ -615,7 +689,8 @@
             "enum": [
               "PASTE",
               "FILES",
-              "ZIP"
+              "ZIP",
+              "GITHUB"
             ]
           },
           "createdAt": {
@@ -627,6 +702,10 @@
           },
           "findingCount": {
             "type": "integer"
+          },
+          "qualityScore": {
+            "type": ["integer", "null"], "minimum": 0, "maximum": 100,
+            "description": "Finding-based score. Start at 100 and subtract 12 per error, 5 per warning, and 1 per info finding, with a floor of zero."
           }
         }
       },

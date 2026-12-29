@@ -36,6 +36,23 @@ class SourceReaderTests {
     }
 
     @Test
+    void removesTheCommitSpecificRootFromGithubArchivePaths() throws IOException {
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("example-project-00deadbeef/src/main.py"));
+            zip.write("def main(): pass".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("example-project-00deadbeef/.venv/ignore.py"));
+            zip.write("ignored".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+
+        var submission = sources.github(bytes.toByteArray());
+        assertThat(submission.type()).isEqualTo("GITHUB");
+        assertThat(submission.sources()).extracting(SourceReader.Source::path).containsExactly("src/main.py");
+    }
+
+    @Test
     void rejectsOversizedJavaSource() {
         var file = new MockMultipartFile("files", "Large.java", "text/plain", new byte[256 * 1024 + 1]);
         assertThatThrownBy(() -> sources.files(List.of(file)))

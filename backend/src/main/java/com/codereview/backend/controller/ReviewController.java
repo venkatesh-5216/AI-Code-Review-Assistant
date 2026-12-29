@@ -20,10 +20,26 @@ import org.springframework.web.multipart.MultipartFile;
 class ReviewController {
     private final SourceReader sources;
     private final ReviewService reviews;
+    private final GithubRepositorySource github;
 
-    ReviewController(SourceReader sources, ReviewService reviews) {
+    ReviewController(SourceReader sources, ReviewService reviews, GithubRepositorySource github) {
         this.sources = sources;
         this.reviews = reviews;
+        this.github = github;
+    }
+
+    @PostMapping("/github")
+    @ResponseStatus(HttpStatus.CREATED)
+    Detail github(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Github request) {
+        return reviews.submit(AuthService.userId(jwt), request.projectName(), github.download(request.repository()),
+                Boolean.TRUE.equals(request.aiReview()));
+    }
+
+    @PostMapping("/compare")
+    @ResponseStatus(HttpStatus.CREATED)
+    Comparison compare(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CompareCode request) {
+        return reviews.compare(AuthService.userId(jwt), request.projectName(),
+                sources.paste(request.fileName(), request.before()), sources.paste(request.fileName(), request.after()));
     }
 
     @PostMapping("/paste")
@@ -42,7 +58,7 @@ class ReviewController {
 
     @GetMapping
     List<Summary> recent(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "") @Size(max = 120) String q,
-                         @RequestParam(defaultValue = "") @Pattern(regexp = "|PASTE|FILES|ZIP") String type,
+                         @RequestParam(defaultValue = "") @Pattern(regexp = "|PASTE|FILES|ZIP|GITHUB") String type,
                          @RequestParam(defaultValue = "0") @Min(0) int page) {
         return reviews.recent(AuthService.userId(jwt), q, type, page);
     }

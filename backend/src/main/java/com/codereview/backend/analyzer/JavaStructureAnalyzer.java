@@ -1,5 +1,6 @@
 package com.codereview.backend.analyzer;
 
+import com.codereview.backend.dto.ReviewData.Finding;
 import com.codereview.backend.dto.ReviewData.Metrics;
 import com.codereview.backend.service.SourceReader.Source;
 import com.github.javaparser.*;
@@ -9,17 +10,22 @@ import com.github.javaparser.ast.expr.*;
 import com.github.javaparser.ast.stmt.*;
 import java.util.List;
 import java.util.HashSet;
+import java.util.ArrayList;
 import org.springframework.stereotype.Component;
 
 @Component
-public class SourceMetrics {
-    public Metrics measure(List<Source> sources) {
+public class JavaStructureAnalyzer {
+    private static final int SECURITY_LIMIT = 250;
+    public record Result(Metrics metrics, List<Finding> securityFindings) {}
+
+    public Result analyze(List<Source> sources) {
         var parser = new JavaParser(new ParserConfiguration()
                 .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21));
         int types = 0, methods = 0, complexity = 0, methodLines = 0, lines = 0, parsed = 0;
         int tokenCount = 0;
         var operators = new HashSet<String>();
         var operands = new HashSet<String>();
+        var security = new ArrayList<Finding>();
         for (Source source : sources) {
             lines += (int) source.code().lines().filter(line -> !line.isBlank()).count();
             var result = parser.parse(source.code());
@@ -28,6 +34,7 @@ public class SourceMetrics {
             }
             parsed++;
             var unit = result.getResult().orElseThrow();
+            inspectSecurity(unit, source.path(), security);
             for (JavaToken token : unit.getTokenRange().orElseThrow()) {
                 var category = token.getCategory();
                 if (token.getText().isEmpty() || category.isWhitespaceOrComment()) continue;
@@ -54,8 +61,29 @@ public class SourceMetrics {
                 ? (int) Math.round(Math.clamp((171 - 5.2 * Math.log(Math.max(1, volume))
                         - 0.23 * complexity - 16.2 * Math.log(Math.max(1, lines)))
                         * 100 / 171, 0, 100)) : null;
-        return new Metrics(types, methods, complexity, lines, methods == 0 ? 0 : (double) methodLines / methods,
+        var metrics = new Metrics(types, methods, complexity, lines, methods == 0 ? 0 : (double) methodLines / methods,
                 maintainability, parsed, sources.size());
+        return new Result(metrics, List.copyOf(security));
+    }
+
+    private static void inspectSecurity(Node source, String path, List<Finding> findings) {
+        source.findAll(ObjectCreationExpr.class).stream()
+                .filter(node -> node.getType().getNameAsString().equals("ObjectInputStream"))
+                .limit(SECURITY_LIMIT - findings.size())
+                .forEach(node -> findings.add(new Finding("WARNING", "UnsafeDeserialization",
+                        "Java object deserialization is risky when the input can come from untrusted sources.",
+                        "Use a format with an explicit schema for external data, or restrict allowed types with an object input filter.",
+                        path, node.getBegin().map(position -> position.line).orElse(null), "Security checks")));
+        source.findAll(MethodCallExpr.class).stream()
+                .filter(node -> node.getNameAsString().equals("exec") && node.getScope().orElse(null) instanceof MethodCallExpr runtime
+                        && runtime.getNameAsString().equals("getRuntime")
+                        && runtime.getScope().map(scope -> scope.toString().equals("Runtime")
+                                || scope.toString().equals("java.lang.Runtime")).orElse(false))
+                .limit(SECURITY_LIMIT - findings.size())
+                .forEach(node -> findings.add(new Finding("WARNING", "ProcessExecution",
+                        "Commands constructed from untrusted input can cause unintended process execution.",
+                        "Use a fixed executable with validated arguments and avoid invoking a shell.",
+                        path, node.getBegin().map(position -> position.line).orElse(null), "Security checks")));
     }
 
     private static MethodDeclaration enclosingMethod(Node node) {

@@ -9,12 +9,19 @@ import type { Detail, Profile, Review, Session } from './types/api'
 import './index.css'
 
 const SourceEditor = lazy(() => import('./components/SourceEditor'))
+const SourceDiff = lazy(() => import('./components/SourceDiff'))
 
 const sourceLanguages = {
   java: { label: 'Java', filename: 'Main.java', extensions: /\.java$/i },
   python: { label: 'Python', filename: 'main.py', extensions: /\.py$/i },
   javascript: { label: 'JavaScript', filename: 'main.js', extensions: /\.(js|mjs|cjs)$/i },
 }
+
+const submissionTypes = [
+  ['PASTE', 'Pasted code'], ['FILES', 'Source files'], ['ZIP', 'ZIP project'], ['GITHUB', 'GitHub repository'],
+]
+
+const qualityScoreGuide = 'Starts at 100. Each error deducts 12 points, each warning 5, and each info finding 1. A score reflects the findings reported by the selected analyzers.'
 
 type AuthMode = 'login' | 'register' | 'forgot-password' | 'reset-password'
 
@@ -98,9 +105,13 @@ function AuthPage({ mode, onLogin, notice }: { mode: AuthMode; onLogin: (session
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = Object.fromEntries(new FormData(event.currentTarget))
-    setBusy(true)
     setError('')
     setSuccess('')
+    if ((mode === 'register' || mode === 'reset-password') && data.password !== data.confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    setBusy(true)
     try {
       if (mode === 'login') {
         const { data: session } = await api.post<Session>('/auth/login', data)
@@ -123,10 +134,13 @@ function AuthPage({ mode, onLogin, notice }: { mode: AuthMode; onLogin: (session
     <h1>{authLabels[mode]}</h1>
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={submit}>
-      {mode === 'register' && <label>Name<input name="name" maxLength={100} autoComplete="name" required /></label>}
-      {mode !== 'reset-password' && <label>Email<input type="email" name="email" maxLength={254} autoComplete="email" required /></label>}
+      {mode === 'register' && <label>Full name<input name="name" maxLength={100} autoComplete="name" required /></label>}
+      {mode !== 'reset-password' && <label>Email address<input type="email" name="email" maxLength={254} autoComplete="email" required /></label>}
       {mode !== 'forgot-password' && <label>Password<input type="password" name="password" maxLength={72}
         minLength={mode === 'login' ? undefined : 12} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required /></label>}
+      {(mode === 'register' || mode === 'reset-password') && <label>Confirm password
+        <input type="password" name="confirmPassword" minLength={12} maxLength={72} autoComplete="new-password" required />
+      </label>}
       {mode === 'reset-password' && !token && <p role="alert">Open the password reset link from your email.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {success && <p role="status">{success}</p>}
@@ -175,14 +189,26 @@ function useResource<T>(path: string): { data?: T; error?: string } {
 }
 
 function Dashboard() {
-  const { data, error } = useResource<Review[]>('/reviews')
+  const [type, setType] = useState('')
+  const { data, error } = useResource<Review[]>('/reviews?type=' + type)
+  const scores = data?.flatMap(review => review.qualityScore == null ? [] : [review.qualityScore]) ?? []
+  const average = scores.length ? Math.round(scores.reduce((total, score) => total + score, 0) / scores.length) : null
   return <><div className="heading"><h1>Dashboard</h1><Link className="button" to="/reviews/new"><Plus size={18} /> New review</Link></div>
     <section className="panel"><h2>Recent reviews</h2>
+      <label>Submission type<select value={type} onChange={event => setType(event.target.value)}>
+        <option value="">All types</option>
+        {submissionTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      {!!data?.length && <dl className="metrics report-section">
+        <div><dt>Reviews shown</dt><dd>{data.length}</dd></div>
+        <div><dt>Findings in these reviews</dt><dd>{data.reduce((total, review) => total + review.findingCount, 0)}</dd></div>
+        <div><dt>Average quality score</dt><dd>{average === null ? 'Unavailable' : average + '/100'}</dd></div>
+      </dl>}
       {error ? <p role="alert" className="error">{error}</p> : !data ? <p role="status">Loading reviews…</p> :
         data.length === 0 ? <p>Submit source code to see your first review here.</p> :
         <ul className="reviews">{data.map(review => <li key={review.id}><Link to={'/reviews/' + review.id}>
           <FileCode2 size={20} /><span><strong>{review.projectName}</strong><small>{new Date(review.createdAt).toLocaleString()}</small></span>
-          <span>{review.findingCount} findings</span><ArrowRight size={16} />
+          <span>{review.findingCount} findings{review.qualityScore != null && <small>{review.qualityScore}/100</small>}</span><ArrowRight size={16} />
         </Link></li>)}</ul>}
     </section></>
 }
@@ -250,8 +276,8 @@ function HistoryPage({ before }: { before?: number }) {
     }}>
       <label>Project name<input name="query" type="search" maxLength={120} /></label>
       <label>Submission type<select name="type">
-        <option value="">All types</option><option value="PASTE">Pasted code</option>
-        <option value="FILES">Source files</option><option value="ZIP">ZIP</option>
+        <option value="">All types</option>
+        {submissionTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
       <button>Search</button>
     </form>
@@ -278,8 +304,11 @@ function HistoryPage({ before }: { before?: number }) {
 }
 
 function NewReview({ dark }: { dark: boolean }) {
-  const [mode, setMode] = useState<'paste' | 'upload'>('paste')
+  const [mode, setMode] = useState<'paste' | 'upload' | 'github' | 'compare'>('paste')
   const [code, setCode] = useState('')
+  const [beforeCode, setBeforeCode] = useState('')
+  const [afterCode, setAfterCode] = useState('')
+  const [previewDiff, setPreviewDiff] = useState(false)
   const [language, setLanguage] = useState<keyof typeof sourceLanguages>('java')
   const [fileName, setFileName] = useState(sourceLanguages.java.filename)
   const [files, setFiles] = useState<File[]>([])
@@ -308,20 +337,30 @@ function NewReview({ dark }: { dark: boolean }) {
     setBusy(true)
     setError('')
     try {
+      if ((mode === 'paste' || mode === 'compare') && !sourceLanguages[language].extensions.test(fileName)) {
+        setError(`Use a ${sourceLanguages[language].label} filename, such as ${sourceLanguages[language].filename}.`)
+        return
+      }
+      if (mode === 'compare') {
+        if (!beforeCode.trim() || !afterCode.trim()) { setError('Enter both versions of the source code.'); return }
+        const { data } = await api.post<{ beforeId: number; afterId: number }>('/reviews/compare', {
+          projectName: form.get('projectName'), fileName, before: beforeCode, after: afterCode,
+        }, { timeout: 120_000 })
+        navigate(`/reviews?before=${data.beforeId}&after=${data.afterId}`)
+        return
+      }
       if (mode === 'upload') {
         if (files.length === 0) { setError('Choose source files or a ZIP project.'); return }
         for (const file of files) form.append('files', file)
-      } else if (!code.trim()) {
+      } else if (mode === 'paste' && !code.trim()) {
         setError('Enter source code in the editor.')
-        return
-      } else if (!sourceLanguages[language].extensions.test(fileName)) {
-        setError(`Use a ${sourceLanguages[language].label} filename, such as ${sourceLanguages[language].filename}.`)
         return
       }
       const aiReview = form.get('aiReview') === 'on'
       form.set('aiReview', String(aiReview))
-      const { data } = await api.post<Detail>(mode === 'paste' ? '/reviews/paste' : '/reviews',
-        mode === 'paste' ? { ...Object.fromEntries(form), code, aiReview } : form, { timeout: 90_000 })
+      const endpoint = mode === 'upload' ? '/reviews' : '/reviews/' + mode
+      const payload = mode === 'upload' ? form : { ...Object.fromEntries(form), ...(mode === 'paste' ? { code } : {}), aiReview }
+      const { data } = await api.post<Detail>(endpoint, payload, { timeout: 90_000 })
       navigate('/reviews/' + data.review.id)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -339,12 +378,14 @@ function NewReview({ dark }: { dark: boolean }) {
       {sampleError && <p className="error" role="alert">{sampleError}</p>}
     </section>
     <form className="panel" onSubmit={submit}>
-    <label>Project name<input name="projectName" maxLength={120} required /></label>
+    <label>Project name<input name="projectName" maxLength={mode === 'compare' ? 110 : 120} required /></label>
     <fieldset><legend>Source</legend><div className="row">
       <label className="choice"><input type="radio" checked={mode === 'paste'} onChange={() => setMode('paste')} /> Paste code</label>
       <label className="choice"><input type="radio" checked={mode === 'upload'} onChange={() => setMode('upload')} /> Upload files</label>
+      <label className="choice"><input type="radio" checked={mode === 'github'} onChange={() => setMode('github')} /> GitHub repository</label>
+      <label className="choice"><input type="radio" checked={mode === 'compare'} onChange={() => setMode('compare')} /> Compare code versions</label>
     </div></fieldset>
-    {mode === 'paste' ? <>
+    {(mode === 'paste' || mode === 'compare') && <>
       <label>Language<select value={language} onChange={event => {
         const selected = event.target.value as keyof typeof sourceLanguages
         setLanguage(selected)
@@ -353,10 +394,13 @@ function NewReview({ dark }: { dark: boolean }) {
         {Object.entries(sourceLanguages).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
       </select></label>
       <label>File name<input name="fileName" value={fileName} onChange={event => setFileName(event.target.value)} maxLength={120} required /></label>
+    </>}
+    {mode === 'paste' && <>
       <div className="editor"><Suspense fallback={<p role="status">Loading editor…</p>}>
         <SourceEditor language={language} dark={dark} code={code} onChange={setCode} />
       </Suspense></div>
-    </> : <div className="drop" onDragOver={event => event.preventDefault()} onDrop={event => {
+    </>}
+    {mode === 'upload' && <div className="drop" onDragOver={event => event.preventDefault()} onDrop={event => {
       event.preventDefault(); setFiles(Array.from(event.dataTransfer.files))
     }}>
       <label>Drop Java, Python, or JavaScript files, or one ZIP
@@ -364,9 +408,26 @@ function NewReview({ dark }: { dark: boolean }) {
       </label>
       {files.length > 0 && <p>{files.map(file => file.name).join(', ')}</p>}
     </div>}
-    <label className="choice"><input type="checkbox" name="aiReview" /> Include an AI review (sends submitted source to OpenAI)</label>
+    {mode === 'github' && <label>Public GitHub repository
+      <input name="repository" placeholder="owner/repository" maxLength={200} aria-describedby="github-import-help" required />
+      <small id="github-import-help">Enter a repository URL or owner/repository. The default branch is reviewed within the ZIP upload limits.</small>
+    </label>}
+    {mode === 'compare' && <>
+      <div className="source-versions">
+        <label>Before<textarea value={beforeCode} onChange={event => setBeforeCode(event.target.value)}
+          maxLength={262144} rows={9} spellCheck={false} required /></label>
+        <label>After<textarea value={afterCode} onChange={event => setAfterCode(event.target.value)}
+          maxLength={262144} rows={9} spellCheck={false} required /></label>
+      </div>
+      <button type="button" aria-expanded={previewDiff} disabled={!beforeCode.trim() || !afterCode.trim()}
+        onClick={() => setPreviewDiff(value => !value)}>{previewDiff ? 'Hide code diff' : 'Preview code diff'}</button>
+      {previewDiff && <div className="editor"><Suspense fallback={<p role="status">Loading code diff…</p>}>
+        <SourceDiff before={beforeCode} after={afterCode} language={language} dark={dark} />
+      </Suspense></div>}
+    </>}
+    {mode !== 'compare' && <label className="choice"><input type="checkbox" name="aiReview" /> Include an AI review (sends submitted source to OpenAI)</label>}
     {error && <p className="error" role="alert">{error}</p>}
-    <button disabled={busy || sampleBusy}>{busy ? 'Analyzing…' : 'Run analysis'}</button>
+    <button disabled={busy || sampleBusy}>{busy ? 'Analyzing…' : mode === 'compare' ? 'Analyze both versions' : 'Run analysis'}</button>
   </form></>
 }
 
@@ -399,6 +460,12 @@ function ReviewDetail() {
   const findings = data.findings.filter(finding => !analyzer || finding.analyzer === analyzer)
   return <><Link to="/reviews">Back to history</Link><h1>{data.review.projectName}</h1>
     <p>{data.review.summary}</p>
+    {data.review.qualityScore != null && <section className="panel report-section">
+      <h2>Code quality score</h2>
+      <div className="row"><meter min={0} max={100} value={data.review.qualityScore} aria-label="Code quality score" />
+        <strong>{data.review.qualityScore}/100</strong></div>
+      <p>{qualityScoreGuide}</p>
+    </section>}
     <div className="row report-section">
       <Link to={`/reviews?before=${baselineId}`}>Compare with another review</Link>
       {isDemo && <button type="button" disabled={demoBusy} onClick={compareSample}>

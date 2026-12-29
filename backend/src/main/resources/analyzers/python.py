@@ -7,11 +7,11 @@ def analyze(sources):
     findings = []
     documentation = []
 
-    def report(path, line, severity, issue, explanation, suggestion):
+    def report(path, line, severity, issue, explanation, suggestion, analyzer="Python AST"):
         if len(findings) < 250:
             findings.append(dict(fileName=path, lineNumber=line, severity=severity,
                                  issue=issue, explanation=explanation, suggestion=suggestion,
-                                 analyzer="Python AST"))
+                                 analyzer=analyzer))
 
     for source in sources:
         path = source["path"]
@@ -41,6 +41,19 @@ def analyze(sources):
                 report(path, node.lineno, "INFO", "WildcardImport",
                        "A wildcard import hides which names the file depends on.",
                        "Import the required names explicitly.")
+            if isinstance(node, ast.Call):
+                target = node.func
+                if isinstance(target, ast.Name) and target.id in {"eval", "exec"}:
+                    report(path, node.lineno, "WARNING", "DynamicCodeExecution",
+                           "Dynamic evaluation can execute unexpected code when the input is untrusted.",
+                           "Parse expected data with a dedicated parser and validate its shape.", "Security checks")
+                if (isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name)
+                        and target.value.id == "subprocess" and any(
+                            keyword.arg == "shell" and isinstance(keyword.value, ast.Constant)
+                            and keyword.value.value is True for keyword in node.keywords)):
+                    report(path, node.lineno, "WARNING", "ShellExecution",
+                           "Shell execution is risky when command arguments include untrusted input.",
+                           "Pass a list of validated arguments and leave shell mode disabled.", "Security checks")
         documentation.append(f"## {path}\n" + ("\n".join(symbols) or "No declared classes or functions."))
     return dict(findings=findings, documentation="\n\n".join(documentation)[:24000])
 

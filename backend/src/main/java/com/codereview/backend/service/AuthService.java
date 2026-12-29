@@ -62,6 +62,7 @@ public class AuthService {
 
     @Transactional
     public Profile register(Register request) {
+        confirmPassword(request.password(), request.confirmPassword());
         String hash = passwords.encode(validPassword(request.password()));
         try {
             return profile(users.saveAndFlush(new User(request.name().strip(), normalize(request.email()), hash)));
@@ -154,6 +155,7 @@ public class AuthService {
 
     @Transactional
     public void reset(Reset request) {
+        confirmPassword(request.password(), request.confirmPassword());
         String hash = passwords.encode(validPassword(request.password()));
         String digest = digest(request.token());
         var owners = jdbc.queryForList(
@@ -181,6 +183,12 @@ public class AuthService {
 
     private static String normalize(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static void confirmPassword(String password, String confirmation) {
+        if (confirmation != null && !password.equals(confirmation)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passwords do not match");
+        }
     }
 
     private static String validPassword(String password) {

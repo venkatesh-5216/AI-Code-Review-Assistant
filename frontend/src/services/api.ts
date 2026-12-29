@@ -7,6 +7,8 @@ export const api = axios.create({
 
 export function errorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail
+    if (typeof detail === 'string' && detail) return detail
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
       return 'The server took too long to respond. Please try again.'
     }
@@ -19,7 +21,7 @@ export function errorMessage(error: unknown) {
     if (error.response.status >= 500 && error.config?.url === '/auth/register') {
       return 'The server could not create the account. For local setup, check the backend logs and PostgreSQL connection.'
     }
-    return error.response?.data?.detail ?? (
+    return (
       error.response?.status === 401 ? 'Sign in with valid credentials.' :
       error.response?.status === 413 ? 'The upload exceeds the size limit.' :
       error.response?.status === 400 ? 'Check the submitted fields and file limits.' :

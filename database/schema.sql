@@ -21,7 +21,7 @@ CREATE TABLE projects (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     project_name varchar(120) NOT NULL,
-    upload_type varchar(12) NOT NULL CHECK (upload_type IN ('PASTE', 'FILES', 'ZIP')),
+    upload_type varchar(12) NOT NULL CHECK (upload_type IN ('PASTE', 'FILES', 'ZIP', 'GITHUB')),
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX projects_owner_idx ON projects(user_id, created_at DESC);

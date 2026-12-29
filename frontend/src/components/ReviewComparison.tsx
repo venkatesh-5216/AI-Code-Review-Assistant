@@ -56,7 +56,11 @@ export default function ReviewComparison({ before, after }: { before: Detail; af
           const previous = before.findings.filter(finding => finding.severity === severity).length
           const current = after.findings.filter(finding => finding.severity === severity).length
           return <tr key={severity}><th scope="row">{severity}</th><td>{previous}</td><td>{current}</td><td>{change(previous, current)}</td></tr>
-        })}</tbody>
+        })}
+        {before.review.qualityScore != null && after.review.qualityScore != null && <tr>
+          <th scope="row">Quality score</th><td>{before.review.qualityScore}/100</td><td>{after.review.qualityScore}/100</td>
+          <td>{change(before.review.qualityScore, after.review.qualityScore)}</td>
+        </tr>}</tbody>
       </table>
     </section>
     {javaMetrics.length > 0 && <section className="panel report-section">

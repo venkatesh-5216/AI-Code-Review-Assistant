@@ -40,6 +40,9 @@ class PostgresWorkflowTests {
                 """.formatted(email, password);
         try (var client = HttpClient.newHttpClient()) {
             assertStatus(send(client, "GET", "/reviews", null, null), 401);
+            assertStatus(send(client, "POST", "/auth/register", """
+                    {"name":"Test user","email":"%s","password":"%s","confirmPassword":"wrong password"}
+                    """.formatted(email, password), null), 400);
             assertStatus(send(client, "POST", "/auth/register",
                     credentials.replaceFirst("\\{", "{\"name\":\"Test user\","), null), 201);
             assertThat(jdbc.queryForObject("SELECT password FROM users WHERE email = ?", String.class, email))
@@ -98,6 +101,22 @@ class PostgresWorkflowTests {
             var savedMixed = send(client, "GET", "/reviews/" + mixedId, null, jwt);
             assertStatus(savedMixed, 200);
             assertThat(savedMixed.body()).contains("MutableDefaultArgument", "LooseEquality");
+
+            var codeComparison = send(client, "POST", "/reviews/compare", """
+                    {"projectName":"Security before and after","fileName":"compare.py",
+                    "before":"def parse(value): return eval(value)",
+                    "after":"def parse(value): return int(value)"}
+                    """, jwt);
+            assertStatus(codeComparison, 201);
+            String baseline = field(codeComparison.body(), "\"beforeId\"\\s*:\\s*(\\d+)");
+            String revised = field(codeComparison.body(), "\"afterId\"\\s*:\\s*(\\d+)");
+            var baselineReport = send(client, "GET", "/reviews/" + baseline, null, jwt);
+            var revisedReport = send(client, "GET", "/reviews/" + revised, null, jwt);
+            assertStatus(baselineReport, 200);
+            assertStatus(revisedReport, 200);
+            assertThat(baselineReport.body()).contains("DynamicCodeExecution", "Security checks", "\"qualityScore\":95");
+            assertThat(revisedReport.body()).contains("\"qualityScore\":100").doesNotContain("DynamicCodeExecution");
+            assertStatus(send(client, "GET", "/reviews/" + baseline, null, otherJwt), 404);
 
             assertStatus(send(client, "POST", "/auth/logout", null, jwt), 204);
             assertStatus(send(client, "GET", "/auth/profile", null, jwt), 401);

@@ -3,6 +3,7 @@ export type Session = { accessToken: string; user: Profile }
 export type Review = {
   id: number; projectName: string; uploadType: string; createdAt: string
   summary: string; findingCount: number
+  qualityScore?: number | null
 }
 export type Finding = {
   severity: string; issue: string; explanation: string; suggestion: string

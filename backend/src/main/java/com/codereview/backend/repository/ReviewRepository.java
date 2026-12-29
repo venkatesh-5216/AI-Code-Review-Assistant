@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 @org.springframework.context.annotation.Profile("!bootstrap")
 public class ReviewRepository {
     private static final String SELECT = """
-            SELECT r.id, p.project_name, p.upload_type, r.created_at, r.summary,
+            SELECT r.id, p.project_name, p.upload_type, r.created_at, r.summary, r.review_score,
                    r.metrics, r.ai_status, r.ai_summary, r.documentation, r.spotbugs_status,
                    (SELECT count(*) FROM review_findings f WHERE f.review_id = r.id) AS finding_count
             FROM reviews r JOIN projects p ON p.id = r.project_id WHERE p.user_id = ?
@@ -29,14 +29,14 @@ public class ReviewRepository {
     }
 
     public long insert(long userId, String projectName, String uploadType, String summary,
-                       List<Finding> findings, Analysis analysis) {
+                       int score, List<Finding> findings, Analysis analysis) {
         Long projectId = jdbc.queryForObject("""
                 INSERT INTO projects (user_id, project_name, upload_type) VALUES (?, ?, ?) RETURNING id
                 """, Long.class, userId, projectName, uploadType);
         long reviewId = jdbc.queryForObject("""
-                INSERT INTO reviews (project_id, summary, metrics, ai_status, ai_summary, documentation, spotbugs_status)
-                VALUES (?, ?, ?::jsonb, ?, ?, ?, ?) RETURNING id
-                """, Long.class, projectId, summary, json.writeValueAsString(analysis.metrics()),
+                INSERT INTO reviews (project_id, summary, review_score, metrics, ai_status, ai_summary, documentation, spotbugs_status)
+                VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?) RETURNING id
+                """, Long.class, projectId, summary, score, json.writeValueAsString(analysis.metrics()),
                 analysis.aiStatus(), analysis.aiSummary(), analysis.documentation(), analysis.spotbugsStatus());
         String insertFinding = """
                 INSERT INTO review_findings (review_id, severity, issue, explanation, suggestion, file_name, line_number, analyzer)
@@ -103,6 +103,7 @@ public class ReviewRepository {
 
     private Summary summary(ResultSet row, int index) throws SQLException {
         return new Summary(row.getLong("id"), row.getString("project_name"), row.getString("upload_type"),
-                row.getTimestamp("created_at").toInstant(), row.getString("summary"), row.getLong("finding_count"));
+                row.getTimestamp("created_at").toInstant(), row.getString("summary"), row.getLong("finding_count"),
+                row.getObject("review_score", Integer.class));
     }
 }

@@ -7,6 +7,9 @@ function reportSections({ review, findings, analysis }: Detail) {
       `Created: ${review.createdAt}`,
       `Submission type: ${review.uploadType}`,
       review.summary,
+      ...(review.qualityScore == null ? [] : [
+        `Code quality score: ${review.qualityScore}/100 (12 points per error, 5 per warning, 1 per info finding)`,
+      ]),
     ],
   }]
   const metrics = analysis?.metrics

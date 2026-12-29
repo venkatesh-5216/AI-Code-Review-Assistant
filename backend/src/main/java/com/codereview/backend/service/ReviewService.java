@@ -22,7 +22,7 @@ public class ReviewService {
     private final CheckstyleAnalyzer analyzer;
     private final PmdAnalyzer pmd;
     private final SpotBugsAnalyzer spotbugs;
-    private final SourceMetrics metrics;
+    private final JavaStructureAnalyzer structure;
     private final AiReviewer ai;
     private final SourceDocumentation documentation;
     private final ScriptAnalyzer scripts;
@@ -30,13 +30,13 @@ public class ReviewService {
     private final Semaphore analysisSlots = new Semaphore(2);
 
     public ReviewService(ReviewRepository reviews, CheckstyleAnalyzer analyzer, PmdAnalyzer pmd,
-                         SpotBugsAnalyzer spotbugs, SourceMetrics metrics, AiReviewer ai,
+                         SpotBugsAnalyzer spotbugs, JavaStructureAnalyzer structure, AiReviewer ai,
                          SourceDocumentation documentation, ScriptAnalyzer scripts, TransactionTemplate transactions) {
         this.reviews = reviews;
         this.analyzer = analyzer;
         this.pmd = pmd;
         this.spotbugs = spotbugs;
-        this.metrics = metrics;
+        this.structure = structure;
         this.ai = ai;
         this.documentation = documentation;
         this.scripts = scripts;
@@ -44,6 +44,22 @@ public class ReviewService {
     }
 
     public Detail submit(long userId, String name, Submission submission, boolean aiRequested) {
+        var result = analyze(submission, aiRequested);
+        return transactions.execute(status -> detail(userId, persist(userId, name.strip(), submission, result)));
+    }
+
+    public Comparison compare(long userId, String name, Submission before, Submission after) {
+        var baseline = analyze(before, false);
+        var revised = analyze(after, false);
+        String project = name.strip();
+        return transactions.execute(status -> new Comparison(
+                persist(userId, project + " (before)", before, baseline),
+                persist(userId, project + " (after)", after, revised)));
+    }
+
+    private record Result(String summary, List<Finding> findings, Analysis analysis) {}
+
+    private Result analyze(Submission submission, boolean aiRequested) {
         var byLanguage = submission.sources().stream().collect(Collectors.groupingBy(source -> source.language()));
         if (!analysisSlots.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Analysis is busy. Try again shortly.");
@@ -62,7 +78,9 @@ public class ReviewService {
                 var bytecode = spotbugs.analyze(java);
                 findings.addAll(bytecode.findings());
                 spotbugsStatus = bytecode.status();
-                javaMetrics = metrics.measure(java);
+                var structured = structure.analyze(java);
+                javaMetrics = structured.metrics();
+                findings.addAll(structured.securityFindings());
                 String javaReference = documentation.generate(java);
                 if (javaReference != null) reference.add(javaReference);
             }
@@ -94,10 +112,18 @@ public class ReviewService {
             summary = "Analysis reported %d finding(s) across %d file(s) (%s)."
                     .formatted(findings.size(), submission.sources().size(), languages);
         }
-        return transactions.execute(status -> {
-            long id = reviews.insert(userId, name.strip(), submission.type(), summary, findings, analysis);
-            return detail(userId, id);
-        });
+        return new Result(summary, findings, analysis);
+    }
+
+    private long persist(long userId, String name, Submission submission, Result result) {
+        int penalty = result.findings().stream().mapToInt(finding -> switch (finding.severity()) {
+            case "ERROR" -> 12;
+            case "WARNING" -> 5;
+            case "INFO" -> 1;
+            default -> 0;
+        }).sum();
+        return reviews.insert(userId, name, submission.type(), result.summary(), Math.max(0, 100 - penalty),
+                result.findings(), result.analysis());
     }
 
     public List<Summary> recent(long userId, String query, String type, int page) {
