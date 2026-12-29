@@ -21,8 +21,12 @@ public class SpotBugsAnalyzer {
         this.image = image.strip();
     }
 
+    public boolean configured() {
+        return !image.isEmpty();
+    }
+
     public Result analyze(List<Source> sources) {
-        if (image.isEmpty()) return outcome("NOT_CONFIGURED");
+        if (!configured()) return outcome("NOT_CONFIGURED");
         if (!image.matches("[a-z0-9][a-z0-9._/:-]*")) return outcome("FAILED");
         String container = "codelens-spotbugs-" + UUID.randomUUID();
         Path scratch = null;

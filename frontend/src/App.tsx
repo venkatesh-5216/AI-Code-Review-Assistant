@@ -318,6 +318,7 @@ function NewReview({ dark }: { dark: boolean }) {
   const [busy, setBusy] = useState(false)
   const [sampleBusy, setSampleBusy] = useState(false)
   const [sampleError, setSampleError] = useState('')
+  const analyzers = useResource<{ spotBugsConfigured: boolean; openAiConfigured: boolean }>('/reviews/analyzers')
   const navigate = useNavigate()
   async function runSample() {
     setSampleBusy(true)
@@ -427,7 +428,12 @@ function NewReview({ dark }: { dark: boolean }) {
         <SourceDiff before={beforeCode} after={afterCode} language={language} dark={dark} />
       </Suspense></div>}
     </>}
-    {mode !== 'compare' && <label className="choice"><input type="checkbox" name="aiReview" /> Include an AI review (sends submitted source to OpenAI)</label>}
+    {analyzers.data?.spotBugsConfigured === false && (mode !== 'paste' || language === 'java') &&
+      <p>SpotBugs is skipped until an isolated Docker worker is configured. The other Java analyzers can still run.</p>}
+    {mode !== 'compare' && (analyzers.data?.openAiConfigured === false
+      ? <p>AI review is skipped until an OpenAI API key is configured on the backend.</p>
+      : <label className="choice"><input type="checkbox" name="aiReview" disabled={!analyzers.data} />
+        Include an AI review (sends submitted source to OpenAI)</label>)}
     {error && <p className="error" role="alert">{error}</p>}
     <button disabled={busy || sampleBusy}>{busy ? 'Analyzing…' : mode === 'compare' ? 'Analyze both versions' : 'Run analysis'}</button>
   </form></>
@@ -506,9 +512,13 @@ function ReviewDetail() {
       </dl>
       {metrics.parsedFiles < metrics.totalFiles && <p>Parsed {metrics.parsedFiles} of {metrics.totalFiles} files.</p>}
     </section>}
-    {data.analysis?.spotbugsStatus && <p>SpotBugs {analysisStatus(data.analysis.spotbugsStatus)}</p>}
+    {data.analysis?.spotbugsStatus && <p>SpotBugs {data.analysis.spotbugsStatus === 'NOT_CONFIGURED'
+      ? 'skipped because the isolated Docker worker is not configured.'
+      : analysisStatus(data.analysis.spotbugsStatus)}</p>}
     {data.analysis?.aiStatus && <section className="panel report-section"><h2>AI review</h2>
-      <p>{data.analysis.aiSummary || analysisStatus(data.analysis.aiStatus)}</p>
+      <p>{data.analysis.aiSummary || (data.analysis.aiStatus === 'NOT_CONFIGURED'
+        ? 'Skipped because an OpenAI API key is not configured on the backend.'
+        : analysisStatus(data.analysis.aiStatus))}</p>
     </section>}
     {data.analysis?.documentation && <details className="panel report-section"><summary>Generated source documentation</summary>
       <pre className="documentation">{data.analysis.documentation}</pre>
@@ -548,7 +558,7 @@ function FindingDistribution({ findings }: { findings: Detail['findings'] }) {
 
 function analysisStatus(status: string) {
   const labels: Record<string, string> = {
-    COMPLETE: 'Completed', NOT_CONFIGURED: 'Unavailable on this server',
+    COMPLETE: 'Completed',
     NOT_REQUESTED: 'Skipped for this submission', FAILED: 'Unable to complete',
     SOURCE_LIMIT: 'Skipped because the source exceeds the AI review size limit',
     TIMED_OUT: 'Timed out', COMPILATION_FAILED: 'Could not compile the submitted Java sources',

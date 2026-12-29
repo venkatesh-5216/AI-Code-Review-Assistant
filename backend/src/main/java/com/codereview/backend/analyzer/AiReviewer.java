@@ -38,7 +38,7 @@ public class AiReviewer {
 
     public Result analyze(List<Source> sources, boolean requested) {
         if (!requested) return unavailable("NOT_REQUESTED");
-        if (key.isBlank()) return unavailable("NOT_CONFIGURED");
+        if (!configured()) return unavailable("NOT_CONFIGURED");
         if (sources.stream().mapToInt(source -> source.code().length()).sum() > SOURCE_LIMIT) {
             return unavailable("SOURCE_LIMIT");
         }
@@ -74,6 +74,10 @@ public class AiReviewer {
         } catch (IOException | RuntimeException failure) {
             return unavailable("FAILED");
         }
+    }
+
+    public boolean configured() {
+        return !key.isBlank();
     }
 
     private Result parse(JsonNode result, List<Source> sources) {

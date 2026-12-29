@@ -130,6 +130,10 @@ public class ReviewService {
                 result.findings(), result.analysis(), repository);
     }
 
+    public AnalyzerConfiguration analyzerConfiguration() {
+        return new AnalyzerConfiguration(spotbugs.configured(), ai.configured());
+    }
+
     public List<Summary> recent(long userId, String query, String type, int page) {
         return reviews.recent(userId, query.strip(), type, page);
     }

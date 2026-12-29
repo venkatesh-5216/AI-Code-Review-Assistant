@@ -80,6 +80,8 @@ The example uses PowerShell 7. In a second terminal, run `cd frontend`, `npm ci`
 
 Set `OPENAI_API_KEY` for opt-in AI review. Set SMTP variables and a sender address for password reset delivery. To enable bytecode analysis, build the worker image and set `APP_SPOTBUGS_IMAGE` as described in the [deployment guide](docs/DEPLOYMENT.md).
 
+The **New review** page shows when a worker image or OpenAI key is missing. The flags confirm that settings are present. A successful scan or AI response confirms runtime connectivity.
+
 ## API and testing
 
 - The [CodeRabbit IDE guide](https://docs.coderabbit.ai/ide) informed the workflow for running a review, inspecting individual findings, and verifying fixes. The [assignment checklist](docs/INTERNSHIP_CHECKLIST.md) maps this project to its internship requirements.

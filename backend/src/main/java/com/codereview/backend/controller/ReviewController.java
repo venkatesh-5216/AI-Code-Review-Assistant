@@ -59,6 +59,11 @@ class ReviewController {
         return reviews.submit(AuthService.userId(jwt), projectName, sources.files(files), aiReview);
     }
 
+    @GetMapping("/analyzers")
+    AnalyzerConfiguration analyzers() {
+        return reviews.analyzerConfiguration();
+    }
+
     @GetMapping
     List<Summary> recent(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "") @Size(max = 120) String q,
                          @RequestParam(defaultValue = "") @Pattern(regexp = "|PASTE|FILES|ZIP|GITHUB") String type,

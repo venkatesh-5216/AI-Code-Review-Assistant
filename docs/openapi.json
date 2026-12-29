@@ -614,6 +614,21 @@
         "200": { "description": "Administrator totals" }, "403": { "description": "Administrator access required" }
       } }
     },
+    "/reviews/analyzers": {
+      "get": {
+        "summary": "Check whether SpotBugs and OpenAI have server configuration",
+        "responses": {
+          "200": {
+            "description": "Analyzer configuration flags",
+            "content": { "application/json": { "schema": { "type": "object", "properties": {
+              "spotBugsConfigured": { "type": "boolean" },
+              "openAiConfigured": { "type": "boolean" }
+            } } } }
+          },
+          "401": { "description": "Missing or invalid bearer token" }
+        }
+      }
+    },
     "/reviews/{id}": {
       "parameters": [
         {

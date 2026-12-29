@@ -16,6 +16,7 @@ All paths start with `/api`. Send JSON with `Content-Type: application/json` exc
 | PATCH /auth/profile | `name` | 200 with updated profile |
 | GET /reviews | Query `q`, `type` (PASTE, FILES, ZIP, or GITHUB), and zero-based `page` | 200 with up to 50 matching summaries |
 | GET /reviews/{id} | | 200 with review summary and findings |
+| GET /reviews/analyzers | | 200 with `spotBugsConfigured` and `openAiConfigured` booleans, with no credentials or runtime details |
 | DELETE /reviews/{id} | | 204 and removal of the review and its findings |
 | POST /reviews/paste | `projectName`, `fileName`, `code`, optional boolean `aiReview` | 201 with review summary and findings |
 | POST /reviews | Multipart `projectName`, one or more `files` fields and optional boolean `aiReview` | 201 with review summary and findings |

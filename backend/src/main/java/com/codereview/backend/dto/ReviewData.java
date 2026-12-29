@@ -17,6 +17,7 @@ public final class ReviewData {
                               @NotBlank @Size(max = 262144) String before,
                               @NotBlank @Size(max = 262144) String after) {}
     public record Comparison(long beforeId, long afterId) {}
+    public record AnalyzerConfiguration(boolean spotBugsConfigured, boolean openAiConfigured) {}
     public record Finding(String severity, String issue, String explanation, String suggestion,
                           String fileName, Integer lineNumber, String analyzer) {
         public Finding(String severity, String issue, String explanation, String suggestion,

@@ -48,6 +48,10 @@ class PostgresWorkflowTests {
             assertThat(jdbc.queryForObject("SELECT password FROM users WHERE email = ?", String.class, email))
                     .startsWith("$2").isNotEqualTo(password);
             String jwt = login(client, credentials);
+            assertStatus(send(client, "GET", "/reviews/analyzers", null, null), 401);
+            var configuration = send(client, "GET", "/reviews/analyzers", null, jwt);
+            assertStatus(configuration, 200);
+            assertThat(configuration.body()).contains("\"spotBugsConfigured\":false", "\"openAiConfigured\":false");
             assertStatus(send(client, "PATCH", "/auth/profile", "{\"name\":\"Updated name\"}", jwt), 200);
             assertThat(send(client, "GET", "/auth/profile", null, jwt).body()).contains("Updated name");
 
