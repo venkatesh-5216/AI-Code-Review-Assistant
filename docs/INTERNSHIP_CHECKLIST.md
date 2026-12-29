@@ -12,6 +12,18 @@ Reviewed the five linked tabs of the [Java AI Code Review Assistant assignment](
 
 ## What to prepare for submission
 
+| Assignment checklist | Implementation or verification |
+| --- | --- |
+| Registration, login, logout, reset, profile | Email/password flow and profile are implemented. Reset email requires SMTP. |
+| Source processing and analysis | Paste, files, ZIP, and public GitHub imports. Checkstyle, PMD, isolated SpotBugs, JavaParser, and defensive security findings. SpotBugs requires its Docker worker. |
+| AI analysis and documentation | Opt-in AI findings, documentation, refactoring recommendations, and unit test suggestions. Live calls require an OpenAI API key. |
+| Complexity, history, and reports | Java complexity metrics, searchable and deletable history, before-and-after comparison, severity counts, quality score, PDF, HTML, Markdown, and README summary. |
+| Multilingual and editor bonuses | Java, Python, and JavaScript, with Monaco and light and dark themes. |
+| Repository analytics and email | Per-repository totals and scores for new GitHub imports. Review email requires SMTP. |
+| Collaboration and administration | Private workspaces, one-time invitations, read-only report sharing, and an admin-only aggregate dashboard. |
+| Docker and CI | Dockerfile, separate worker image, and GitHub Actions verification. |
+| Deliverables | Source, GitHub repository, database schema, API documentation, README, sample cases, and a 5:30 Java demo are in the repository. A public live URL and a walkthrough of the latest features are pending. |
+
 The review page supports HTML and Markdown downloads and browser Save as PDF. The project also implements the multilingual bonus with Java, Python, and JavaScript, including mixed-language ZIP submissions and analyzer labels in reports. Java complexity metrics apply to Java files only.
 
 1. Run the app with PostgreSQL and verify SMTP password reset and an opted-in OpenAI review with your environment settings.

@@ -5,6 +5,8 @@ import { api, errorMessage } from './services/api'
 import { demoProjectName, runDemoReview } from './services/demoReview'
 import { downloadReport, printReport } from './services/reportExport'
 import ReviewComparison from './components/ReviewComparison'
+import Workspaces from './components/Workspaces'
+import { useResource } from './services/useResource'
 import type { Detail, Profile, Review, Session } from './types/api'
 import './index.css'
 
@@ -84,6 +86,7 @@ function App() {
         <Route path="reviews/new" element={<NewReview dark={dark} />} />
         <Route path="reviews" element={<ReviewsRoute />} />
         <Route path="reviews/:id" element={<ReviewDetail />} />
+        <Route path="workspaces" element={user && <Workspaces userId={user.id} />} />
         <Route path="profile" element={user && <ProfilePage user={user} onUpdate={setUser} />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -165,6 +168,7 @@ function Workspace({ theme, user, onSignOut }: { theme: ReactNode; user: Profile
       <NavLink to="/dashboard"><LayoutDashboard size={18} /> Dashboard</NavLink>
       <NavLink to="/reviews/new"><Plus size={18} /> New review</NavLink>
       <NavLink to="/reviews" end><FileCode2 size={18} /> Review history</NavLink>
+      <NavLink to="/workspaces"><FileCode2 size={18} /> Team workspaces</NavLink>
       <NavLink to="/profile"><UserRound size={18} /> Profile</NavLink>
     </nav></aside>
     <div className="body"><header className="top"><span>{user.name}</span><div className="row">{theme}
@@ -175,22 +179,10 @@ function Workspace({ theme, user, onSignOut }: { theme: ReactNode; user: Profile
   </div>
 }
 
-function useResource<T>(path: string): { data?: T; error?: string } {
-  const [state, setState] = useState<{ path: string; data?: T; error?: string }>()
-  useEffect(() => {
-    const request = new AbortController()
-    api.get<T>(path, { signal: request.signal }).then(
-      response => setState({ path, data: response.data }),
-      failure => { if (!request.signal.aborted) setState({ path, error: errorMessage(failure) }) },
-    )
-    return () => request.abort()
-  }, [path])
-  return state?.path === path ? state : {}
-}
-
 function Dashboard() {
   const [type, setType] = useState('')
   const { data, error } = useResource<Review[]>('/reviews?type=' + type)
+  const repository = useResource<{ repository: string; reviews: number; average: number | null; latest: string }[]>('/repository-analytics')
   const scores = data?.flatMap(review => review.qualityScore == null ? [] : [review.qualityScore]) ?? []
   const average = scores.length ? Math.round(scores.reduce((total, score) => total + score, 0) / scores.length) : null
   return <><div className="heading"><h1>Dashboard</h1><Link className="button" to="/reviews/new"><Plus size={18} /> New review</Link></div>
@@ -210,6 +202,16 @@ function Dashboard() {
           <FileCode2 size={20} /><span><strong>{review.projectName}</strong><small>{new Date(review.createdAt).toLocaleString()}</small></span>
           <span>{review.findingCount} findings{review.qualityScore != null && <small>{review.qualityScore}/100</small>}</span><ArrowRight size={16} />
         </Link></li>)}</ul>}
+    </section>
+    <section className="panel report-section"><h2>Repository analytics</h2>
+      {repository.error && <p className="error" role="alert">{repository.error}</p>}
+      {repository.data?.length === 0 && <p>Import a public GitHub repository to see its review totals and average score here.</p>}
+      {repository.data?.length ? <table className="comparison-table">
+        <thead><tr><th scope="col">Repository</th><th scope="col">Reviews</th><th scope="col">Average score</th><th scope="col">Latest review</th></tr></thead>
+        <tbody>{repository.data.map(item => <tr key={item.repository}><th scope="row">{item.repository}</th>
+          <td>{item.reviews}</td><td>{item.average == null ? 'Unavailable' : item.average + '/100'}</td>
+          <td>{new Date(item.latest).toLocaleDateString()}</td></tr>)}</tbody>
+      </table> : null}
     </section></>
 }
 
@@ -436,6 +438,7 @@ function ReviewDetail() {
   const { data, error } = useResource<Detail>('/reviews/' + id)
   const [analyzer, setAnalyzer] = useState('')
   const [exportError, setExportError] = useState('')
+  const [mail, setMail] = useState({ busy: false, sent: false, error: '' })
   const [demoBusy, setDemoBusy] = useState(false)
   const [demoError, setDemoError] = useState('')
   const location = useLocation()
@@ -444,6 +447,15 @@ function ReviewDetail() {
   if (!data) return <p role="status">Loading review…</p>
   const isDemo = location.state?.sample === true && data.review.projectName === demoProjectName
   const baselineId = data.review.id
+  async function emailReport() {
+    setMail({ busy: true, sent: false, error: '' })
+    try {
+      await api.post('/reviews/' + baselineId + '/email')
+      setMail({ busy: false, sent: true, error: '' })
+    } catch (failure) {
+      setMail({ busy: false, sent: false, error: errorMessage(failure) })
+    }
+  }
   async function compareSample() {
     setDemoBusy(true)
     setDemoError('')
@@ -477,8 +489,12 @@ function ReviewDetail() {
       <button type="button" onClick={() => setExportError(printReport(data) ? '' : 'Allow pop-ups to open the PDF print dialog.')}>Save as PDF</button>
       <button type="button" onClick={() => downloadReport(data, 'html')}>Download HTML</button>
       <button type="button" onClick={() => downloadReport(data, 'md')}>Download Markdown</button>
+      <button type="button" onClick={() => downloadReport(data, 'readme')}>Download README summary</button>
+      <button type="button" disabled={mail.busy || mail.sent} onClick={emailReport}>Email me the report link</button>
     </div>
     {exportError && <p className="error" role="alert">{exportError}</p>}
+    {mail.error && <p className="error" role="alert">{mail.error}</p>}
+    {mail.sent && <p role="status">Report link sent to your account email.</p>}
     {metrics && <section className="panel report-section"><h2>Java complexity metrics</h2>
       <dl className="metrics">
         <div><dt>Types</dt><dd>{metrics.classes}</dd></div>

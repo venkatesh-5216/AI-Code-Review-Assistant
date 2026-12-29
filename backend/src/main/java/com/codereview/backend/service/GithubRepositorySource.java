@@ -65,11 +65,15 @@ public class GithubRepositorySource {
     }
 
     static URI archiveEndpoint(String repository) {
+        return URI.create("https://api.github.com/repos/" + slug(repository) + "/zipball");
+    }
+
+    public static String slug(String repository) {
         var matcher = REPOSITORY.matcher(repository.strip());
         if (!matcher.matches()) throw invalidRepository();
         String name = matcher.group(2).replaceFirst("(?i)\\.git$", "");
         if (name.isEmpty() || name.equals(".") || name.equals("..")) throw invalidRepository();
-        return URI.create("https://api.github.com/repos/" + matcher.group(1) + "/" + name + "/zipball");
+        return (matcher.group(1) + "/" + name).toLowerCase(java.util.Locale.ROOT);
     }
 
     static URI archiveRedirect(String location) {

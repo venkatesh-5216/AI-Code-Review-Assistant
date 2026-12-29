@@ -14,6 +14,9 @@ AI Code Review Assistant helps students and developers review Java, Python, and 
 - Defensive security checks for common risky source patterns, plus a finding-based quality score on reviews, reports, comparisons, and the dashboard.
 - Optional OpenAI review with per-submission consent. Reports identify which analyzer produced each finding.
 - JWT sign-in, BCrypt passwords, email password reset, and searchable review history scoped to the signed-in user.
+- Downloadable README summaries, AI refactoring and test suggestions, optional review email, per-repository analytics, and read-only team report sharing.
+
+Workspace owners can issue single-use invitations, share their reports, revoke membership, and unshare reports. The admin dashboard shows aggregate counts only. Database operators can grant admin access by setting `users.administrator` for a specific registered user ID. Registration grants no admin privileges.
 
 The quality score starts at 100 and deducts 12 points per error, 5 per warning, and 1 per info finding, with a floor of zero. It reflects the analyzers that ran and is a triage aid. The security checks flag patterns for review, including dynamic code execution, dynamic HTML assignment, and unsafe deserialization.
 

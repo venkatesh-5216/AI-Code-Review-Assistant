@@ -130,7 +130,28 @@ class PostgresWorkflowTests {
             assertStatus(send(client, "POST", "/auth/reset-password", reset, null), 400);
             assertStatus(send(client, "GET", "/auth/profile", null, oldSession), 401);
             assertStatus(send(client, "POST", "/auth/login", credentials, null), 401);
-            login(client, credentials.replace(password, newPassword));
+            String owner = login(client, credentials.replace(password, newPassword));
+            assertStatus(send(client, "GET", "/admin/overview", null, owner), 403);
+            jdbc.update("UPDATE users SET administrator = true WHERE email = ?", email);
+            assertStatus(send(client, "GET", "/admin/overview", null, owner), 200);
+            var workspace = send(client, "POST", "/workspaces", "{\"name\":\"Shared review tests\"}", owner);
+            assertStatus(workspace, 201);
+            String workspaceId = field(workspace.body(), "\"id\"\\s*:\\s*(\\d+)");
+            String workspacePath = "/workspaces/" + workspaceId;
+            String sharedPath = workspacePath + "/reviews/" + baseline;
+            assertStatus(send(client, "PUT", sharedPath, null, owner), 204);
+            assertStatus(send(client, "GET", sharedPath, null, otherJwt), 404);
+            var invite = send(client, "POST", workspacePath + "/invites", null, owner);
+            assertStatus(invite, 200);
+            String invitation = "/workspaces/join/" + field(invite.body(), "\"code\"\\s*:\\s*\"([^\"]+)\"");
+            assertStatus(send(client, "POST", invitation, null, otherJwt), 200);
+            assertStatus(send(client, "POST", invitation, null, otherJwt), 404);
+            assertStatus(send(client, "GET", sharedPath, null, otherJwt), 200);
+            assertStatus(send(client, "GET", "/reviews/" + baseline, null, otherJwt), 404);
+            assertStatus(send(client, "DELETE", sharedPath, null, owner), 204);
+            assertStatus(send(client, "GET", sharedPath, null, otherJwt), 404);
+            assertStatus(send(client, "POST", "/reviews/" + baseline + "/email", null, owner), 204);
+            assertStatus(send(client, "POST", "/reviews/" + baseline + "/email", null, owner), 409);
         }
     }
 

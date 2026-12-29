@@ -547,6 +547,73 @@
         }
       }
     },
+    "/repository-analytics": {
+      "get": {
+        "summary": "List the signed-in user's repository review totals and average scores",
+        "responses": { "200": { "description": "Repository analytics" } }
+      }
+    },
+    "/reviews/{id}/email": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }],
+      "post": {
+        "summary": "Email an owned review link to the signed-in user",
+        "responses": {
+          "204": { "description": "Review link sent" },
+          "409": { "description": "Review is unavailable or an email was sent recently" },
+          "503": { "description": "SMTP is not configured" }
+        }
+      }
+    },
+    "/workspaces": {
+      "get": { "summary": "List owned and joined workspaces", "responses": { "200": { "description": "Workspace list" } } },
+      "post": {
+        "summary": "Create a workspace",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "maxLength": 100 } }
+        } } } },
+        "responses": { "201": { "description": "Workspace created" } }
+      }
+    },
+    "/workspaces/{id}/invites": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }],
+      "post": { "summary": "Create a single-use workspace invitation", "responses": { "200": { "description": "Invitation code" } } }
+    },
+    "/workspaces/join/{code}": {
+      "parameters": [{ "name": "code", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "post": { "summary": "Join a workspace with a single-use invite", "responses": { "200": { "description": "Joined workspace ID" }, "404": { "description": "Invalid, expired, or used invitation" } } }
+    },
+    "/workspaces/{id}/members": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }],
+      "get": { "summary": "List members as workspace owner", "responses": { "200": { "description": "Member list" } } }
+    },
+    "/workspaces/{id}/members/{member}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } },
+        { "name": "member", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }
+      ],
+      "delete": { "summary": "Remove a member or leave a workspace", "responses": { "204": { "description": "Membership removed" } } }
+    },
+    "/workspaces/{id}/reviews": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }],
+      "get": { "summary": "List reviews shared with workspace members", "responses": { "200": { "description": "Shared review summaries" } } }
+    },
+    "/workspaces/{id}/reviews/{review}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } },
+        { "name": "review", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64" } }
+      ],
+      "get": { "summary": "Read a review shared with this workspace", "responses": {
+        "200": { "description": "Shared report", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Detail" } } } },
+        "404": { "description": "Shared review is unavailable" }
+      } },
+      "put": { "summary": "Share the workspace owner's review", "responses": { "204": { "description": "Review shared" } } },
+      "delete": { "summary": "Unshare a review as workspace owner", "responses": { "204": { "description": "Review unshared" } } }
+    },
+    "/admin/overview": {
+      "get": { "summary": "Read aggregate totals as an administrator", "responses": {
+        "200": { "description": "Administrator totals" }, "403": { "description": "Administrator access required" }
+      } }
+    },
     "/reviews/{id}": {
       "parameters": [
         {

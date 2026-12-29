@@ -52,6 +52,9 @@ public class AiReviewer {
                         Return JSON with summary, documentation (Markdown describing classes, methods and public API),
                         and findings (up to 30 objects with severity, issue, explanation, suggestion, fileName, lineNumber).
                         Include only evidence-based bugs, security fixes, performance, naming, code smells and refactoring.
+                        Also return optional Markdown strings refactoring and testSuggestions. In refactoring, explain
+                        behavior-preserving changes with tradeoffs. In testSuggestions, list test names, inputs, and expected
+                        outcomes appropriate to the submitted languages. Do not claim any tests were executed.
                         Use ERROR, WARNING or INFO and exact input paths with one-based line numbers. No exploit instructions.
                         """), Map.of("role", "user", "content", data)));
             var request = HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/chat/completions"))
@@ -96,6 +99,10 @@ public class AiReviewer {
             }
             if (findings.size() == 30) break;
         }
+        String refactoring = field(result, "refactoring", 6000);
+        String tests = field(result, "testSuggestions", 6000);
+        if (!refactoring.isBlank()) documentation += "\n\n## AI refactoring recommendations\n" + refactoring;
+        if (!tests.isBlank()) documentation += "\n\n## AI unit test suggestions\n" + tests;
         return new Result("COMPLETE", summary, documentation, List.copyOf(findings));
     }
 

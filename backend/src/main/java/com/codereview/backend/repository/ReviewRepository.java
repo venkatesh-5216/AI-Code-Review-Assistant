@@ -29,10 +29,10 @@ public class ReviewRepository {
     }
 
     public long insert(long userId, String projectName, String uploadType, String summary,
-                       int score, List<Finding> findings, Analysis analysis) {
+                       int score, List<Finding> findings, Analysis analysis, String repository) {
         Long projectId = jdbc.queryForObject("""
-                INSERT INTO projects (user_id, project_name, upload_type) VALUES (?, ?, ?) RETURNING id
-                """, Long.class, userId, projectName, uploadType);
+                INSERT INTO projects (user_id, project_name, upload_type, repository_slug) VALUES (?, ?, ?, ?) RETURNING id
+                """, Long.class, userId, projectName, uploadType, repository);
         long reviewId = jdbc.queryForObject("""
                 INSERT INTO reviews (project_id, summary, review_score, metrics, ai_status, ai_summary, documentation, spotbugs_status)
                 VALUES (?, ?, ?, ?::jsonb, ?, ?, ?, ?) RETURNING id

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { htmlReport, markdownReport } from '../src/services/reportExport.ts'
+import { htmlReport, markdownReport, readmeSummary } from '../src/services/reportExport.ts'
 
 const report = {
   review: {
@@ -51,4 +51,13 @@ test('both exports support reports without analysis or findings', () => {
     assert.ok(output.includes('No findings'))
     assert.ok(!output.includes('Java complexity metrics'))
   }
+})
+
+test('README summary shows the score, severity totals, and prioritized findings', () => {
+  const summary = readmeSummary({ ...report, review: { ...report.review, qualityScore: 90 } })
+  assert.ok(summary.includes('Code quality score: 90/100'))
+  assert.ok(summary.includes('- WARNING: 2'))
+  assert.ok(summary.includes('MutableDefaultArgument'))
+  assert.ok(summary.includes('LooseEquality'))
+  assert.ok(!summary.includes('<script>'))
 })

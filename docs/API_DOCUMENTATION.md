@@ -21,6 +21,19 @@ All paths start with `/api`. Send JSON with `Content-Type: application/json` exc
 | POST /reviews | Multipart `projectName`, one or more `files` fields and optional boolean `aiReview` | 201 with review summary and findings |
 | POST /reviews/github | `projectName`, `repository` (public URL or `owner/repo`), optional boolean `aiReview` | 201 with review of the default branch |
 | POST /reviews/compare | `projectName`, `fileName`, `before`, `after` | 201 with `beforeId` and `afterId` |
+| POST /reviews/{id}/email | | 204 after emailing the signed-in owner a report link |
+| GET /repository-analytics | | 200 with totals, average scores, and last review dates for imported repositories |
+| GET /workspaces | | 200 with owned and joined workspaces |
+| POST /workspaces | `name` | 201 with workspace |
+| POST /workspaces/{id}/invites | | 200 with single-use invite code, owner only |
+| POST /workspaces/join/{code} | | 200 with joined workspace ID |
+| GET /workspaces/{id}/members | | 200 with members, owner only |
+| DELETE /workspaces/{id}/members/{member} | | 204 when the owner removes a member or a member leaves |
+| GET /workspaces/{id}/reviews | | 200 with shared review summaries available to the member |
+| GET /workspaces/{id}/reviews/{review} | | 200 with a shared report, members only |
+| PUT /workspaces/{id}/reviews/{review} | | 204 when the owner shares an owned review |
+| DELETE /workspaces/{id}/reviews/{review} | | 204 when the owner removes a shared review |
+| GET /admin/overview | | 200 with aggregate counts, or 403 for users without the administrator role |
 
 A finding contains `analyzer`, `severity`, `issue`, `explanation`, `suggestion`, `fileName` and `lineNumber`. A finding can have a null line number when the analyzer cannot identify one.
 

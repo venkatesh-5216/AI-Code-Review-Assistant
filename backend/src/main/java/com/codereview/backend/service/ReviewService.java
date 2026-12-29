@@ -44,8 +44,12 @@ public class ReviewService {
     }
 
     public Detail submit(long userId, String name, Submission submission, boolean aiRequested) {
+        return submit(userId, name, submission, aiRequested, null);
+    }
+
+    public Detail submit(long userId, String name, Submission submission, boolean aiRequested, String repository) {
         var result = analyze(submission, aiRequested);
-        return transactions.execute(status -> detail(userId, persist(userId, name.strip(), submission, result)));
+        return transactions.execute(status -> detail(userId, persist(userId, name.strip(), submission, result, repository)));
     }
 
     public Comparison compare(long userId, String name, Submission before, Submission after) {
@@ -53,8 +57,8 @@ public class ReviewService {
         var revised = analyze(after, false);
         String project = name.strip();
         return transactions.execute(status -> new Comparison(
-                persist(userId, project + " (before)", before, baseline),
-                persist(userId, project + " (after)", after, revised)));
+                persist(userId, project + " (before)", before, baseline, null),
+                persist(userId, project + " (after)", after, revised, null)));
     }
 
     private record Result(String summary, List<Finding> findings, Analysis analysis) {}
@@ -115,7 +119,7 @@ public class ReviewService {
         return new Result(summary, findings, analysis);
     }
 
-    private long persist(long userId, String name, Submission submission, Result result) {
+    private long persist(long userId, String name, Submission submission, Result result, String repository) {
         int penalty = result.findings().stream().mapToInt(finding -> switch (finding.severity()) {
             case "ERROR" -> 12;
             case "WARNING" -> 5;
@@ -123,7 +127,7 @@ public class ReviewService {
             default -> 0;
         }).sum();
         return reviews.insert(userId, name, submission.type(), result.summary(), Math.max(0, 100 - penalty),
-                result.findings(), result.analysis());
+                result.findings(), result.analysis(), repository);
     }
 
     public List<Summary> recent(long userId, String query, String type, int page) {

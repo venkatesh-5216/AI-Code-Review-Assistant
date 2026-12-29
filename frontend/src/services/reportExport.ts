@@ -96,13 +96,26 @@ export function htmlReport(detail: Detail) {
 </html>`
 }
 
-export function downloadReport(detail: Detail, format: 'html' | 'md') {
-  const content = format === 'html' ? htmlReport(detail) : markdownReport(detail)
+export function readmeSummary({ review, findings }: Detail) {
+  const name = escapeMarkdown(review.projectName).replace(/\s*\n\s*/g, ' ')
+  const lines = ['# ' + name, '## Code review summary', escapeMarkdown(review.summary)]
+  if (review.qualityScore != null) lines.push(`Code quality score: ${review.qualityScore}/100`)
+  lines.push('## Findings by severity', ...['ERROR', 'WARNING', 'INFO'].map(severity =>
+    `- ${severity}: ${findings.filter(finding => finding.severity === severity).length}`))
+  const priorities = ['ERROR', 'WARNING', 'INFO'].flatMap(severity =>
+    findings.filter(finding => finding.severity === severity)).slice(0, 5)
+  if (priorities.length) lines.push('## Suggested next steps', ...priorities.map(finding =>
+    '- ' + escapeMarkdown(`${finding.issue} (${findingLocation(finding)})`).replace(/\s*\n\s*/g, ' ')))
+  return lines.join('\n\n') + '\n'
+}
+
+export function downloadReport(detail: Detail, format: 'html' | 'md' | 'readme') {
+  const content = format === 'html' ? htmlReport(detail) : format === 'readme' ? readmeSummary(detail) : markdownReport(detail)
   const type = format === 'html' ? 'text/html' : 'text/markdown'
   const url = URL.createObjectURL(new Blob([content], { type: type + ';charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `review-${detail.review.id}.${format}`
+  link.download = format === 'readme' ? 'README.md' : `review-${detail.review.id}.${format}`
   document.body.append(link)
   link.click()
   link.remove()

@@ -21,18 +21,21 @@ class ReviewController {
     private final SourceReader sources;
     private final ReviewService reviews;
     private final GithubRepositorySource github;
+    private final ReviewNotifications notifications;
 
-    ReviewController(SourceReader sources, ReviewService reviews, GithubRepositorySource github) {
+    ReviewController(SourceReader sources, ReviewService reviews, GithubRepositorySource github,
+                     ReviewNotifications notifications) {
         this.sources = sources;
         this.reviews = reviews;
         this.github = github;
+        this.notifications = notifications;
     }
 
     @PostMapping("/github")
     @ResponseStatus(HttpStatus.CREATED)
     Detail github(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Github request) {
         return reviews.submit(AuthService.userId(jwt), request.projectName(), github.download(request.repository()),
-                Boolean.TRUE.equals(request.aiReview()));
+                Boolean.TRUE.equals(request.aiReview()), GithubRepositorySource.slug(request.repository()));
     }
 
     @PostMapping("/compare")
@@ -72,5 +75,11 @@ class ReviewController {
     @GetMapping("/{id}")
     Detail detail(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         return reviews.detail(AuthService.userId(jwt), id);
+    }
+
+    @PostMapping("/{id}/email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void email(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+        notifications.send(AuthService.userId(jwt), id);
     }
 }
