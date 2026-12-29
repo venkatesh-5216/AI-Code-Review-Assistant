@@ -6,10 +6,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 @Profile("!bootstrap")
-class WebRoutes {
+public class WebRoutes {
     @GetMapping({"/login", "/register", "/forgot-password", "/reset-password", "/dashboard",
             "/profile", "/reviews", "/reviews/new", "/reviews/{id:[0-9]+}", "/workspaces"})
-    String app() {
+    public String app() {
         return "forward:/index.html";
     }
 }

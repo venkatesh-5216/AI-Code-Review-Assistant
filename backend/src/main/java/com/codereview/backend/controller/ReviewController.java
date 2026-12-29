@@ -17,13 +17,13 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/reviews")
 @org.springframework.context.annotation.Profile("!bootstrap")
-class ReviewController {
+public class ReviewController {
     private final SourceReader sources;
     private final ReviewService reviews;
     private final GithubRepositorySource github;
     private final ReviewNotifications notifications;
 
-    ReviewController(SourceReader sources, ReviewService reviews, GithubRepositorySource github,
+    public ReviewController(SourceReader sources, ReviewService reviews, GithubRepositorySource github,
                      ReviewNotifications notifications) {
         this.sources = sources;
         this.reviews = reviews;
@@ -33,39 +33,39 @@ class ReviewController {
 
     @PostMapping("/github")
     @ResponseStatus(HttpStatus.CREATED)
-    Detail github(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Github request) {
+    public Detail github(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Github request) {
         return reviews.submit(AuthService.userId(jwt), request.projectName(), github.download(request.repository()),
                 Boolean.TRUE.equals(request.aiReview()), GithubRepositorySource.slug(request.repository()));
     }
 
     @PostMapping("/compare")
     @ResponseStatus(HttpStatus.CREATED)
-    Comparison compare(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CompareCode request) {
+    public Comparison compare(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CompareCode request) {
         return reviews.compare(AuthService.userId(jwt), request.projectName(),
                 sources.paste(request.fileName(), request.before()), sources.paste(request.fileName(), request.after()));
     }
 
     @PostMapping("/paste")
     @ResponseStatus(HttpStatus.CREATED)
-    Detail paste(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Paste data) {
+    public Detail paste(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Paste data) {
         return reviews.submit(AuthService.userId(jwt), data.projectName(), sources.paste(data.fileName(), data.code()),
                 Boolean.TRUE.equals(data.aiReview()));
     }
 
     @PostMapping(consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
-    Detail upload(@AuthenticationPrincipal Jwt jwt, @RequestParam @NotBlank @Size(max = 120) String projectName,
+    public Detail upload(@AuthenticationPrincipal Jwt jwt, @RequestParam @NotBlank @Size(max = 120) String projectName,
                   @RequestParam List<MultipartFile> files, @RequestParam(defaultValue = "false") boolean aiReview) {
         return reviews.submit(AuthService.userId(jwt), projectName, sources.files(files), aiReview);
     }
 
     @GetMapping("/analyzers")
-    AnalyzerConfiguration analyzers() {
+    public AnalyzerConfiguration analyzers() {
         return reviews.analyzerConfiguration();
     }
 
     @GetMapping
-    List<Summary> recent(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "") @Size(max = 120) String q,
+    public List<Summary> recent(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "") @Size(max = 120) String q,
                          @RequestParam(defaultValue = "") @Pattern(regexp = "|PASTE|FILES|ZIP|GITHUB") String type,
                          @RequestParam(defaultValue = "0") @Min(0) int page) {
         return reviews.recent(AuthService.userId(jwt), q, type, page);
@@ -73,18 +73,18 @@ class ReviewController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         reviews.delete(AuthService.userId(jwt), id);
     }
 
     @GetMapping("/{id}")
-    Detail detail(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+    public Detail detail(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         return reviews.detail(AuthService.userId(jwt), id);
     }
 
     @PostMapping("/{id}/email")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void email(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+    public void email(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         notifications.send(AuthService.userId(jwt), id);
     }
 }

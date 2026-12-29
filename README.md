@@ -25,7 +25,7 @@ The quality score starts at 100 and deducts 12 points per error, 5 per warning, 
 | Layer | Technology |
 | --- | --- |
 | Frontend | React 19, TypeScript 5.9, Vite 7, Tailwind CSS 4, Monaco Editor |
-| Backend | Java 21, Spring Boot 4.2.0, Maven Wrapper |
+| Backend | Java 21, Spring Boot 4.2.1, Maven Wrapper |
 | Database | PostgreSQL 17, Flyway |
 | Analysis | Checkstyle 10.26.1, PMD 7.28.0, SpotBugs 4.10.5, JavaParser 3.27.1 |
 

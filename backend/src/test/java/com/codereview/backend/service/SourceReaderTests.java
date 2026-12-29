@@ -23,9 +23,9 @@ class SourceReaderTests {
                 file("script.py", "def main(): pass"),
                 file("module.MJS", "export const value = 1;")));
 
-        assertThat(submission.sources()).extracting(SourceReader.Source::language)
+        assertThat(submission.sources().stream().map(SourceReader.Source::language).toList())
                 .containsExactly(SourceReader.Language.JAVA, SourceReader.Language.PYTHON, SourceReader.Language.JAVASCRIPT);
-        assertThat(submission.sources()).extracting(SourceReader.Source::path)
+        assertThat(submission.sources().stream().map(SourceReader.Source::path).toList())
                 .containsExactly("Main.java", "script.py", "module.MJS");
     }
 
@@ -49,7 +49,7 @@ class SourceReaderTests {
 
         var submission = sources.github(bytes.toByteArray());
         assertThat(submission.type()).isEqualTo("GITHUB");
-        assertThat(submission.sources()).extracting(SourceReader.Source::path).containsExactly("src/main.py");
+        assertThat(submission.sources().stream().map(SourceReader.Source::path).toList()).containsExactly("src/main.py");
     }
 
     @Test
