@@ -51,7 +51,7 @@ public class SpotBugsAnalyzer {
                     "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777",
                     "--mount", "type=bind,source=" + input + ",target=/input,readonly",
                     image).redirectOutput(output.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            if (!process.waitFor(25, TimeUnit.SECONDS)) return outcome("TIMED_OUT");
+            if (!process.waitFor(45, TimeUnit.SECONDS)) return outcome("TIMED_OUT");
             if (process.exitValue() == 20) return outcome("COMPILATION_FAILED");
             if (process.exitValue() != 0) return outcome("FAILED");
             return new Result("COMPLETE", readReport(output, paths));
