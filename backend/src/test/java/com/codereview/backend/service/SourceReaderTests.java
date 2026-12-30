@@ -23,10 +23,13 @@ class SourceReaderTests {
                 file("script.py", "def main(): pass"),
                 file("module.MJS", "export const value = 1;")));
 
-        assertThat(submission.sources().stream().map(SourceReader.Source::language).toList())
-                .containsExactly(SourceReader.Language.JAVA, SourceReader.Language.PYTHON, SourceReader.Language.JAVASCRIPT);
-        assertThat(submission.sources().stream().map(SourceReader.Source::path).toList())
-                .containsExactly("Main.java", "script.py", "module.MJS");
+        assertThat(submission.sources()).containsExactly(
+                new SourceReader.Source("Main.java", "class Main {}"),
+                new SourceReader.Source("script.py", "def main(): pass"),
+                new SourceReader.Source("module.MJS", "export const value = 1;"));
+        assertThat(submission.sources().get(0).language()).isEqualTo(SourceReader.Language.JAVA);
+        assertThat(submission.sources().get(1).language()).isEqualTo(SourceReader.Language.PYTHON);
+        assertThat(submission.sources().get(2).language()).isEqualTo(SourceReader.Language.JAVASCRIPT);
     }
 
     @Test
@@ -49,7 +52,7 @@ class SourceReaderTests {
 
         var submission = sources.github(bytes.toByteArray());
         assertThat(submission.type()).isEqualTo("GITHUB");
-        assertThat(submission.sources().stream().map(SourceReader.Source::path).toList()).containsExactly("src/main.py");
+        assertThat(submission.sources()).containsExactly(new SourceReader.Source("src/main.py", "def main(): pass"));
     }
 
     @Test

@@ -22,20 +22,20 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @Profile("!bootstrap")
 @RequestMapping("/api")
-class WorkspaceController {
+public class WorkspaceController {
     private final JdbcTemplate jdbc;
     private final ReviewRepository reviews;
 
-    WorkspaceController(JdbcTemplate jdbc, ReviewRepository reviews) {
+    public WorkspaceController(JdbcTemplate jdbc, ReviewRepository reviews) {
         this.jdbc = jdbc;
         this.reviews = reviews;
     }
 
-    record Workspace(long id, String name, boolean owner) {}
-    record Name(@NotBlank @Size(max = 100) String name) {}
+    public record Workspace(long id, String name, boolean owner) {}
+    public record Name(@NotBlank @Size(max = 100) String name) {}
 
     @GetMapping("/workspaces")
-    List<Workspace> workspaces(@AuthenticationPrincipal Jwt jwt) {
+    public List<Workspace> workspaces(@AuthenticationPrincipal Jwt jwt) {
         long user = AuthService.userId(jwt);
         return jdbc.query("""
                 SELECT w.id, w.name, w.owner_id = ? AS owner
@@ -47,7 +47,7 @@ class WorkspaceController {
 
     @PostMapping("/workspaces")
     @ResponseStatus(HttpStatus.CREATED)
-    Workspace create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Name request) {
+    public Workspace create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Name request) {
         String name = request.name().strip();
         Long id = jdbc.queryForObject("INSERT INTO workspaces (owner_id, name) VALUES (?, ?) RETURNING id",
                 Long.class, AuthService.userId(jwt), name);
@@ -56,7 +56,7 @@ class WorkspaceController {
 
     @PostMapping("/workspaces/{id}/invites")
     @Transactional
-    Map<String, UUID> invite(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+    public Map<String, UUID> invite(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         long user = AuthService.userId(jwt);
         UUID code = UUID.randomUUID();
         int inserted = jdbc.update("""
@@ -70,7 +70,7 @@ class WorkspaceController {
 
     @PostMapping("/workspaces/join/{code}")
     @Transactional
-    Map<String, Long> join(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID code) {
+    public Map<String, Long> join(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID code) {
         var matches = jdbc.queryForList("""
                 DELETE FROM workspace_invites WHERE code = ? AND expires_at > now() RETURNING workspace_id
                 """, Long.class, code);
@@ -85,7 +85,7 @@ class WorkspaceController {
     }
 
     @GetMapping("/workspaces/{id}/members")
-    List<Map<String, Object>> members(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+    public List<Map<String, Object>> members(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         long user = AuthService.userId(jwt);
         return jdbc.queryForList("""
                 SELECT u.id, u.name FROM workspace_members m JOIN users u ON u.id = m.user_id
@@ -95,7 +95,7 @@ class WorkspaceController {
 
     @DeleteMapping("/workspaces/{id}/members/{member}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void remove(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long member) {
+    public void remove(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long member) {
         long user = AuthService.userId(jwt);
         requireChange(jdbc.update("""
                 DELETE FROM workspace_members m USING workspaces w WHERE m.workspace_id = w.id
@@ -105,7 +105,7 @@ class WorkspaceController {
 
     @PutMapping("/workspaces/{id}/reviews/{review}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void share(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long review) {
+    public void share(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long review) {
         long user = AuthService.userId(jwt);
         requireChange(jdbc.update("""
                 INSERT INTO workspace_reviews (workspace_id, review_id)
@@ -117,7 +117,7 @@ class WorkspaceController {
 
     @DeleteMapping("/workspaces/{id}/reviews/{review}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void unshare(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long review) {
+    public void unshare(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long review) {
         requireChange(jdbc.update("""
                 DELETE FROM workspace_reviews wr USING workspaces w WHERE w.id = wr.workspace_id
                 AND w.id = ? AND wr.review_id = ? AND w.owner_id = ?
@@ -125,7 +125,7 @@ class WorkspaceController {
     }
 
     @GetMapping("/workspaces/{id}/reviews")
-    List<Map<String, Object>> shared(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+    public List<Map<String, Object>> shared(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         long user = AuthService.userId(jwt);
         return jdbc.queryForList("""
                 SELECT r.id, p.project_name AS name, r.review_score AS score
@@ -139,7 +139,7 @@ class WorkspaceController {
 
     @GetMapping("/workspaces/{id}/reviews/{review}")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    Detail sharedDetail(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long review) {
+    public Detail sharedDetail(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @PathVariable long review) {
         long user = AuthService.userId(jwt);
         var owners = jdbc.queryForList("""
                 SELECT w.owner_id FROM workspace_reviews wr JOIN workspaces w ON w.id = wr.workspace_id
@@ -152,7 +152,7 @@ class WorkspaceController {
     }
 
     @GetMapping("/admin/overview")
-    Map<String, Object> admin(@AuthenticationPrincipal Jwt jwt) {
+    public Map<String, Object> admin(@AuthenticationPrincipal Jwt jwt) {
         var result = jdbc.queryForList("""
                 SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM reviews) AS reviews,
                        (SELECT count(*) FROM workspace_members) AS memberships,
@@ -164,7 +164,7 @@ class WorkspaceController {
     }
 
     @GetMapping("/repository-analytics")
-    List<Map<String, Object>> analytics(@AuthenticationPrincipal Jwt jwt) {
+    public List<Map<String, Object>> analytics(@AuthenticationPrincipal Jwt jwt) {
         return jdbc.queryForList("""
                 SELECT p.repository_slug AS repository, count(*) AS reviews,
                        round(avg(r.review_score)) AS average, max(r.created_at) AS latest
