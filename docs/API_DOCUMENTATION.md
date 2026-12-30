@@ -38,6 +38,8 @@ All paths start with `/api`. Send JSON with `Content-Type: application/json` exc
 
 A finding contains `analyzer`, `severity`, `issue`, `explanation`, `suggestion`, `fileName` and `lineNumber`. A finding can have a null line number when the analyzer cannot identify one.
 
+When the SpotBugs worker cannot compile the submission, available file-level diagnostics appear as `Java compiler` findings. A SpotBugs result requires successful compilation.
+
 Review summaries include `qualityScore`. It starts at 100, deducts 12 per error, 5 per warning, and 1 per info finding, and stops at zero. Compare scores with consistent analyzer settings and source coverage.
 
 Review details include `analysis.metrics`, `aiStatus`, `aiSummary`, `documentation`, and `spotbugsStatus`. Older reports can have null analysis fields. AI review defaults to off, and an opted-in submission may have an unavailable status when the model is unconfigured, the source exceeds 48,000 characters, or the provider fails. SpotBugs reports whether the worker completed, was unavailable, timed out, or could not compile the submission.

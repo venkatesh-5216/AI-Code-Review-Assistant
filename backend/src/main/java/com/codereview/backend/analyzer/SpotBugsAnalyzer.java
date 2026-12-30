@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.xml.XMLConstants;
@@ -17,6 +18,8 @@ import org.w3c.dom.Element;
 
 @Component
 public class SpotBugsAnalyzer {
+    private static final Pattern COMPILER_ERROR = Pattern.compile(
+            "^/work/input/([0-9]{1,3})/[A-Za-z_$][A-Za-z0-9_$-]*\\.java:([1-9][0-9]{0,8}): error: (.+)$");
     private final String image;
     public record Result(String status, List<Finding> findings) {}
 
@@ -58,7 +61,7 @@ public class SpotBugsAnalyzer {
                     image).redirectInput(input.toFile()).redirectOutput(output.toFile())
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             if (!process.waitFor(45, TimeUnit.SECONDS)) return outcome("TIMED_OUT");
-            if (process.exitValue() == 20) return outcome("COMPILATION_FAILED");
+            if (process.exitValue() == 20) return new Result("COMPILATION_FAILED", compilerFindings(output, sources));
             if (process.exitValue() != 0) return outcome("FAILED");
             return new Result("COMPLETE", readReport(output, paths));
         } catch (InterruptedException interrupted) {
@@ -72,6 +75,20 @@ public class SpotBugsAnalyzer {
                 stop(container);
             }
             if (scratch != null) clean(scratch);
+        }
+    }
+
+    private static List<Finding> compilerFindings(Path output, List<Source> sources) throws IOException {
+        try (var stream = Files.newInputStream(output)) {
+            return new String(stream.readNBytes(32768), StandardCharsets.UTF_8).lines().flatMap(line -> {
+                var match = COMPILER_ERROR.matcher(line);
+                if (!match.matches()) return java.util.stream.Stream.empty();
+                int file = Integer.parseInt(match.group(1));
+                if (file >= sources.size()) return java.util.stream.Stream.empty();
+                return java.util.stream.Stream.of(new Finding("ERROR", "Compilation error", match.group(3),
+                        "Fix the compiler error and submit again. The worker supports Java 21 and standard JDK libraries.",
+                        sources.get(file).path(), Integer.parseInt(match.group(2)), "Java compiler"));
+            }).limit(20).toList();
         }
     }
 

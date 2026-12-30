@@ -32,10 +32,14 @@ class SpotBugsWorkerTests {
     }
 
     @Test
-    void reportsCompilationFailureAndNoFindings() {
-        var result = worker.analyze(List.of(new Source("Broken.java", "class Broken {")));
+    void reportsCompilationFailureWithCompilerLocation() {
+        var result = worker.analyze(List.of(new Source("src/Broken.java", "class Broken {")));
 
         assertThat(result.status()).isEqualTo("COMPILATION_FAILED");
-        assertThat(result.findings()).isEmpty();
+        assertThat(result.findings()).anySatisfy(finding -> {
+            assertThat(finding.analyzer()).isEqualTo("Java compiler");
+            assertThat(finding.fileName()).isEqualTo("src/Broken.java");
+            assertThat(finding.lineNumber()).isEqualTo(1);
+        });
     }
 }
