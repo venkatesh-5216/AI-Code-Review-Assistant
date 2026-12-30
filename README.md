@@ -93,7 +93,7 @@ The **New review** page shows when a worker image or OpenAI key is missing. The 
 
 ## Security and limitations
 
-Uploads are bounded by file size, expanded ZIP size, and entry count. The SpotBugs worker uses a read-only source mount, resource limits, no network, and disabled Java annotation processing. It compiles against the JDK alone, so projects that need external dependencies may be skipped at bytecode analysis. Source reaches OpenAI only when the user selects AI review and a key is configured. Reports may contain sensitive code descriptions, so share them only with the intended audience.
+Uploads are bounded by file size, expanded ZIP size, and entry count. The SpotBugs worker receives source over standard input and unpacks it into container memory. It runs with a read-only root filesystem, resource limits, no network, and disabled Java annotation processing. It compiles against the JDK alone, so projects that need external dependencies may be skipped at bytecode analysis. Source reaches OpenAI only when the user selects AI review and a key is configured. Reports may contain sensitive code descriptions, so share them only with the intended audience.
 
 ## Deployment and demo
 

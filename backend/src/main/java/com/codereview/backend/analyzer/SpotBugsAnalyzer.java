@@ -3,9 +3,12 @@ package com.codereview.backend.analyzer;
 import com.codereview.backend.dto.ReviewData.Finding;
 import com.codereview.backend.service.SourceReader.Source;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,24 +36,27 @@ public class SpotBugsAnalyzer {
         Process process = null;
         try {
             scratch = Files.createTempDirectory("codelens-spotbugs-");
-            Path input = Files.createDirectory(scratch.resolve("input"));
+            Path input = scratch.resolve("sources.zip");
             Path output = scratch.resolve("report.xml");
             var paths = new HashMap<String, String>();
-            for (int i = 0; i < sources.size(); i++) {
-                Source source = sources.get(i);
-                String name = source.path().substring(source.path().lastIndexOf('/') + 1);
-                if (!name.matches("[A-Za-z_$][A-Za-z0-9_$-]*\\.java")) return outcome("UNSUPPORTED_FILENAME");
-                Path folder = Files.createDirectory(input.resolve(Integer.toString(i)));
-                Files.writeString(folder.resolve(name), source.code());
-                paths.merge(name, source.path(), (first, second) -> "");
+            try (var archive = new ZipOutputStream(Files.newOutputStream(input))) {
+                for (int i = 0; i < sources.size(); i++) {
+                    Source source = sources.get(i);
+                    String name = source.path().substring(source.path().lastIndexOf('/') + 1);
+                    if (!name.matches("[A-Za-z_$][A-Za-z0-9_$-]*\\.java")) return outcome("UNSUPPORTED_FILENAME");
+                    archive.putNextEntry(new ZipEntry(i + "/" + name));
+                    archive.write(source.code().getBytes(StandardCharsets.UTF_8));
+                    archive.closeEntry();
+                    paths.merge(name, source.path(), (first, second) -> "");
+                }
             }
-            process = new ProcessBuilder("docker", "run", "--rm", "--pull=never", "--name", container,
+            process = new ProcessBuilder("docker", "run", "-i", "--rm", "--pull=never", "--name", container,
                     "--network=none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges:true",
                     "--memory=512m", "--memory-swap=512m", "--cpus=1", "--pids-limit=64",
                     "--tmpfs", "/work:rw,nosuid,nodev,noexec,size=64m,mode=1777",
                     "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777",
-                    "--mount", "type=bind,source=" + input + ",target=/input,readonly",
-                    image).redirectOutput(output.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                    image).redirectInput(input.toFile()).redirectOutput(output.toFile())
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             if (!process.waitFor(45, TimeUnit.SECONDS)) return outcome("TIMED_OUT");
             if (process.exitValue() == 20) return outcome("COMPILATION_FAILED");
             if (process.exitValue() != 0) return outcome("FAILED");
